@@ -4,7 +4,7 @@ A 15–20 minute walkthrough in seven scenes. Every prompt below is tested and a
 
 ## Before you start (5 minutes)
 
-1. In the Alfred folder run `npm run demo` (production build, no developer overlays) and open **http://localhost:3000** in **Chrome** (best voice support).
+1. Double-click **Alfred** on the Desktop (it opens in its own Chrome window). Alternatively run `npm run demo` in the Alfred folder and open **http://localhost:3000** in **Chrome** (best voice support).
 2. **Reset the demo data** so the scenario is fresh and dated today: **Settings → Demo data → Reset** (or `npm run reset-data` before starting). This also removes anything created during rehearsals, such as Morning News.
 3. Clear old chat: open Alfred (⌘J) → bin icon.
 4. Test the microphone once (Chrome will ask for permission) and turn the volume up.
@@ -67,4 +67,4 @@ A 15–20 minute walkthrough in seven scenes. Every prompt below is tested and a
 
 - Alfred says it can't help → it's being honest; use one of the suggestion chips.
 - Data looks odd after rehearsing → **Settings → Demo data → Reset**.
-- The app won't load → check the terminal is still running `npm run demo`, then restart it.
+- The app won't load → quit Alfred from the Dock and open it again (or restart `npm run demo`). Details are in `~/Library/Logs/Alfred/server.log`.

@@ -21,6 +21,14 @@ For the smoothest live demo, use a production build:
 npm run demo
 ```
 
+## Desktop app (macOS)
+
+```bash
+npm run desktop-app
+```
+
+This puts an **Alfred** icon on your Desktop. Double-click it to start Alfred in its own window (Chrome app window, or your default browser). Quit Alfred from the Dock to stop it. Logs: `~/Library/Logs/Alfred/server.log`. Re-run the command if you move the project folder.
+
 ## What you can do
 
 | Area | Highlights |
@@ -47,7 +55,7 @@ The scenario is always generated relative to today, so meetings and deadlines lo
 ## Checking everything works
 
 ```bash
-npm run check   # type-check + lint + 31 automated tests
+npm run check   # type-check + lint + 43 automated tests
 npm run build   # production build
 ```
 

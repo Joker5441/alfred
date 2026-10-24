@@ -34,6 +34,18 @@ This is your guide to **Alfred**, the personal operating system your nephew buil
 
 ## 3. Starting and stopping Alfred
 
+### The easy way: the Alfred app (Mac)
+
+Run this once in the Alfred folder:
+
+```bash
+npm run desktop-app
+```
+
+An **Alfred** icon appears on your Desktop (drag it to your Dock if you like). Double-click it to start Alfred in its own window. The first launch takes about a minute while it prepares; after that it's quick. To stop Alfred, quit it from the Dock (right-click → Quit). If you move the Alfred folder, run the command again. When Claude Code changes the code, the app notices and rebuilds itself next time you open it.
+
+### The terminal way
+
 Start it:
 
 ```bash

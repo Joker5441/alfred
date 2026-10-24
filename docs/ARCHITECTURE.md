@@ -132,6 +132,15 @@ To move to a database (SQLite, Postgres…), keep `loadState`, `mutateState` and
 `tests/` (Vitest) covers:
 
 - every scripted assistant question and action (`assistant.test.ts`), including privacy exclusion and honest fallbacks;
-- command behaviour, seed integrity, double-booking prevention and rolling dates (`commands.test.ts`).
+- command behaviour, seed integrity, double-booking prevention and rolling dates (`commands.test.ts`);
+- the API's cross-site guard (`request-guard.test.ts`).
 
 Run `npm run check` (types, lint, tests) after any change.
+
+## Desktop app (macOS)
+
+`npm run desktop-app` compiles a small AppleScript app (`scripts/desktop/Alfred.applescript`) with Alfred's icon. Opening it runs `scripts/desktop/alfred-launch.sh start`, which installs dependencies if missing, rebuilds when the code is newer than the last build, serves the production build on `127.0.0.1:3210`, and opens one Chrome app window (falling back to the default browser). Quitting the app runs `stop`, which closes that window and stops the server.
+
+## API safety
+
+All API routes call `rejectUnsafeRequest()` (`src/server/request-guard.ts`). It refuses requests that browsers mark as coming from another site (`Sec-Fetch-Site`/`Origin`), and data-changing routes also require a JSON body. This stops other web pages from approving actions or resetting data behind your back.

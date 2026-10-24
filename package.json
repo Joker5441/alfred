@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "reset-data": "tsx scripts/reset-data.ts"
+    "reset-data": "tsx scripts/reset-data.ts",
+    "desktop-app": "bash scripts/desktop/make-desktop-app.sh"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.1",

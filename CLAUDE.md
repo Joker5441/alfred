@@ -31,6 +31,7 @@ npm run check        # type-check + lint + tests: run after every change
 npm run build        # production build
 npm run demo         # build and start in production mode (smoothest for demos)
 npm run reset-data   # restore the original fictional scenario
+npm run desktop-app  # (macOS) create Alfred.app on the Desktop: double-click to start, quit from the Dock to stop
 ```
 
 Node.js 20.9+ is required (24 LTS recommended). No API keys are needed.
@@ -66,7 +67,8 @@ Full details: `docs/ARCHITECTURE.md`.
 | `src/integrations/` | Integration interfaces, mock connectors, the Settings catalogue. |
 | `src/server/` | File storage and assistant provider selection (server-only). |
 | `src/store/` | Client state: data store, chat, dialogs. |
-| `tests/` | Vitest tests for commands and assistant behaviour. |
+| `tests/` | Vitest tests for commands, assistant behaviour and the API guard. |
+| `scripts/desktop/` | The macOS desktop app: launcher (`alfred-launch.sh`), app builder, AppleScript and icon. |
 | `docs/` | Vision, architecture, scope, handover guide, roadmap, demo guide. |
 
 ## How to make common changes
@@ -96,6 +98,10 @@ Full details: `docs/ARCHITECTURE.md`.
 - **lucide-react 1.x** has no brand logos (no Instagram/GitHub icons).
 - **React hooks lint rules are strict** (no setState directly inside effects, no ref writes during render).
 - **Rolling dates:** with Settings → "Keep demo dates current" on, the scenario shifts forward each new day (`src/server/store.ts`). Turn it off once real data is used.
+- **API safety:** every API route calls `rejectUnsafeRequest()` (`src/server/request-guard.ts`) so other websites can't drive Alfred. Keep that for any new route. The dev server still listens on the local network, so add sign-in before Alfred holds real data.
+- **Notifications:** a notification's first link is its subject. Only completing or reviewing that record resolves it; other links are context.
+- **Assistant actions:** intents that change data must ignore questions (`isQuestion()` in `intents.ts`). "Have I finished X?" answers, never ticks.
+- **Desktop app:** `scripts/desktop/alfred-launch.sh` serves a production build on `127.0.0.1:3210` in a Chrome app window, rebuilding when code changes. Logs: `~/Library/Logs/Alfred/server.log`.
 - Dates: `ISODate` (`"2026-10-24"`) is a local calendar day; use helpers in `src/core/dates.ts`, never `new Date("2026-10-24")` directly.
 
 ## Working with Shalin

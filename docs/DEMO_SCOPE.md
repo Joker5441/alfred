@@ -21,7 +21,8 @@ Alfred v1.0 is a **demonstration**. This page draws a clear line between what ge
 | Demo assistant | ~30 supported request types answered from the data; safe actions executed; risky actions need confirmation; honest fallback |
 | Voice | Browser speech-to-text (Chrome/Edge/Safari) and text-to-speech (British voice preferred) |
 | Themes & layout | Dark (default) and light; responsive down to phone width; collapsible sidebar; ⌘K command palette; ⌘J assistant |
-| Tests | 31 automated tests for commands and assistant behaviour |
+| Tests | 43 automated tests for commands, assistant behaviour and API safety |
+| Desktop app (macOS) | `npm run desktop-app` creates Alfred.app: double-click to start in its own window, quit from the Dock to stop |
 
 ## 🎭 Simulated (looks real, but nothing leaves the computer)
 
