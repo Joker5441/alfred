@@ -1,0 +1,161 @@
+import { describe, expect, it } from "vitest";
+import { checkAvailability, weekendStay } from "@/core/queries";
+import { toISODate } from "@/core/dates";
+import { harness, MONDAY, SATURDAY } from "./helpers";
+
+describe("Alfred demo assistant: answers come from the data", () => {
+  it("greets and offers a rundown, then gives the briefing on 'yes'", async () => {
+    const h = harness();
+    const hello = await h.ask("Good morning, Alfred.");
+    expect(hello.intent).toBe("greeting");
+    expect(hello.text).toContain("Good morning, Shalin");
+    expect(hello.text).toMatch(/four meetings today/);
+    expect(hello.followUp).toBeDefined();
+    const yes = await h.ask("Yes", hello.followUp);
+    expect(yes.intent).toBe("briefing");
+    expect(yes.text).toContain("Prepare slides for the requirements review");
+  });
+
+  it("lists today's schedule", async () => {
+    const r = await harness().ask("What's on my schedule today?");
+    expect(r.intent).toBe("schedule");
+    expect(r.text).toContain("Requirements review with Operations");
+    expect(r.text).toContain("Call with Hannah Reid");
+  });
+
+  it("prioritises the HMRC meeting prep on a weekday", async () => {
+    const r = await harness().ask("What should I prioritise?");
+    expect(r.intent).toBe("priorities");
+    expect(r.text).toMatch(/highest-priority task is \*\*Prepare slides for the requirements review\*\*/);
+  });
+
+  it("summarises yesterday", async () => {
+    const r = await harness().ask("What did I miss yesterday?");
+    expect(r.intent).toBe("missed_yesterday");
+    expect(r.text).toContain("Grace Adeyemi");
+  });
+
+  it("explains what is holding up the flat sale", async () => {
+    const r = await harness().ask("What's holding up the flat sale?");
+    expect(r.intent).toBe("flat_sale");
+    expect(r.text).toContain("leasehold management pack");
+    expect(r.text).toContain("FENSA");
+  });
+
+  it("reports London Visual Diary performance with demo figures", async () => {
+    const r = await harness().ask("How is London Visual Diary performing?");
+    expect(r.intent).toBe("lvd_performance");
+    expect(r.text).toContain("12,480");
+    expect(r.text).toContain("demo figures");
+  });
+
+  it("finds the next Airbnb checkout", async () => {
+    const r = await harness().ask("When is the next Airbnb checkout?");
+    expect(r.intent).toBe("airbnb_checkout");
+    expect(r.text).toContain("Elena & Marco Rossi");
+    expect(r.text).toContain("tomorrow");
+  });
+
+  it("lists outstanding HMRC tasks", async () => {
+    const r = await harness().ask("What are my outstanding HMRC tasks?");
+    expect(r.intent).toBe("project_tasks");
+    expect(r.text).toContain("for HMRC");
+    expect(r.text).toContain("Prepare slides for the requirements review");
+  });
+
+  it("shows upcoming meetings", async () => {
+    const r = await harness().ask("Show me my upcoming meetings.");
+    expect(r.intent).toBe("schedule");
+    expect(r.text).toContain("Programme steering group");
+  });
+
+  it("understands the weekend scenario too", async () => {
+    const r = await harness(SATURDAY).ask("What's on my schedule today?");
+    expect(r.text).toContain("Portrait session: Amara Okafor");
+    expect(r.text).not.toContain("stand-up");
+  });
+});
+
+describe("Alfred demo assistant: actions change the local data", () => {
+  it("creates a task in the right project", async () => {
+    const h = harness();
+    const r = await h.ask("Create a task to follow up with the estate agent");
+    expect(r.intent).toBe("create_task");
+    const task = h.state.tasks.find((t) => t.title === "Follow up with the estate agent");
+    expect(task?.projectId).toBe("flat-sale");
+    expect(task?.dueDate).toBe(toISODate(MONDAY));
+  });
+
+  it("completes the cleaning task everywhere", async () => {
+    const h = harness();
+    const r = await h.ask("Mark the cleaning task as complete");
+    expect(r.intent).toBe("complete_task");
+    expect(h.state.tasks.find((t) => t.id === "t-air-clean")?.status).toBe("done");
+    expect(h.state.notifications.find((n) => n.id === "nt-air-checkout")?.status).toBe("resolved");
+  });
+
+  it("proposes a Morning News project and creates it on confirm", async () => {
+    const h = harness();
+    const r = await h.ask("Alfred, create a new project called Morning News. I want to build an automated daily news podcast.");
+    expect(r.intent).toBe("create_project");
+    expect(r.proposal?.command.type).toBe("project.create");
+    if (r.proposal?.command.type !== "project.create") throw new Error("unexpected");
+    expect(r.proposal.command.name).toBe("Morning News");
+    expect(r.proposal.command.template).toBe("content");
+    h.exec(r.proposal.command);
+    const project = h.state.projects.find((p) => p.name === "Morning News");
+    expect(project).toBeDefined();
+    expect(h.state.tasks.some((t) => t.projectId === project!.id && /news sources/.test(t.title))).toBe(true);
+    expect(project!.spec?.markdown).toContain("Morning News");
+  });
+
+  it("checks availability before reserving next weekend, and needs confirmation", async () => {
+    const h = harness();
+    const r = await h.ask("Alfred, reserve the flat for next weekend.");
+    expect(r.intent).toBe("airbnb_block");
+    expect(r.proposal?.command.type).toBe("airbnb.blockDates");
+    const stay = weekendStay(toISODate(MONDAY), 1);
+    expect(checkAvailability(h.state, "prop-larkspur", stay.checkIn, stay.checkOut).available).toBe(true);
+    h.exec(r.proposal!.command);
+    expect(checkAvailability(h.state, "prop-larkspur", stay.checkIn, stay.checkOut).available).toBe(false);
+  });
+
+  it("offers an alternative when this weekend is booked", async () => {
+    const r = await harness().ask("Reserve the flat this weekend");
+    expect(r.text).toContain("isn't free");
+    expect(r.proposal?.command.type).toBe("airbnb.blockDates");
+  });
+
+  it("drafts a reply without sending it", async () => {
+    const r = await harness().ask("Draft a reply to Hannah");
+    expect(r.intent).toBe("draft_reply");
+    expect(r.proposal?.canQueue).toBe(true);
+    expect(r.proposal?.simulatedNote).toMatch(/Simulated/);
+  });
+});
+
+describe("Alfred demo assistant: privacy and honesty", () => {
+  it("excludes professional work from answers when switched off", async () => {
+    const h = harness();
+    h.exec({ type: "settings.update", patch: { includeProfessional: false } });
+    const tasks = await h.ask("What are my outstanding HMRC tasks?");
+    expect(tasks.intent).toBe("privacy_excluded");
+    const schedule = await h.ask("What's on my schedule today?");
+    expect(schedule.text).not.toContain("stand-up");
+    expect(schedule.text).toContain("excluded");
+    const priorities = await h.ask("What should I prioritise?");
+    expect(priorities.text).not.toContain("Prepare slides");
+  });
+
+  it("admits when it can't help", async () => {
+    const r = await harness().ask("What's the weather like in Paris?");
+    expect(r.intent).toBe("fallback");
+    expect(r.text).toMatch(/can't help with that yet/);
+  });
+
+  it("is honest about news and real-world actions", async () => {
+    const h = harness();
+    expect((await h.ask("Read me the news")).intent).toBe("news");
+    expect((await h.ask("Post the florist photo on Instagram")).intent).toBe("outside_action");
+  });
+});

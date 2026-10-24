@@ -1,0 +1,67 @@
+# Alfred: a personal operating system (demo v1.0)
+
+Alfred is a JARVIS-style assistant and dashboard built for **Shalin**: one place to see his day, his work, his photography business, his Airbnb flat, his flat sale and his personal projects, with an AI "chief of staff" he can talk to.
+
+> **This is a demonstration.** Every person, message, booking, number and document is fictional. No real accounts (email, calendar, Instagram, WhatsApp, Airbnb, websites or employers) are connected, and nothing is ever sent anywhere. The assistant is a rule-based demo, not a real AI model, and needs no API keys.
+
+## Quick start
+
+You need **Node.js 20.9 or newer** (the LTS version from [nodejs.org](https://nodejs.org) is ideal).
+
+```bash
+npm install
+npm run dev
+```
+
+Open **http://localhost:3000**. Stop the app with `Ctrl+C` in the terminal.
+
+For the smoothest live demo, use a production build:
+
+```bash
+npm run demo
+```
+
+## What you can do
+
+| Area | Highlights |
+| --- | --- |
+| **Home** | Greeting, Ask-Alfred bar with microphone, daily briefing (can be read aloud), London Visual Diary analytics banner, today's calendar, unified to-do list, items needing attention, projects and recent activity |
+| **Alfred AI** | Full chat (also available as a slide-out panel anywhere with ⌘J). Answers about your schedule, priorities, what you missed, the flat sale, the photography business, Airbnb checkouts; creates and completes tasks; reserves the flat (with confirmation); drafts replies; creates projects |
+| **Calendar** | Agenda, week and month views; filter by project; event details |
+| **Tasks** | Every task from every workspace, smart-sorted, filterable, editable |
+| **Inbox** | Email, WhatsApp, Instagram, Airbnb and website messages; Alfred-drafted replies (clearly simulated); send for approval |
+| **Approvals** | Queue of actions waiting for a decision; approving only changes local demo data |
+| **Workspaces** | HMRC, UK Nuclear Agency, London Visual Diary, Airbnb, Flat Sale, Personal, plus any project you create |
+| **Settings** | Theme, voice, privacy switches for professional work, integration cards, workspace management, demo-data reset |
+| **Handover guide** | These docs, readable inside the app |
+
+Voice input works in Chrome, Edge and Safari (it uses the browser's built-in speech recognition). Reading aloud works in most browsers.
+
+## Resetting the demo
+
+- In the app: **Settings → Demo data → Reset**, or
+- In a terminal: `npm run reset-data` (then refresh the browser).
+
+The scenario is always generated relative to today, so meetings and deadlines look current. With "Keep demo dates current" on, the data also rolls forward automatically each new day.
+
+## Checking everything works
+
+```bash
+npm run check   # type-check + lint + 31 automated tests
+npm run build   # production build
+```
+
+## Where things are
+
+- `src/app/`: pages and API routes
+- `src/components/`: the user interface
+- `src/core/`: business logic, assistant and data model (no UI)
+- `src/mock-data/`: the fictional scenario
+- `src/integrations/`: interfaces for connecting real services later
+- `data/alfred-db.json`: your local data (created automatically; safe to delete to start fresh)
+- `docs/`: vision, architecture, demo scope, handover guide, roadmap and demo guide
+- `CLAUDE.md`: context that Claude Code reads automatically
+
+## For Shalin
+
+Start with **[docs/HANDOVER.md](docs/HANDOVER.md)**. It explains, without jargon, how to run Alfred and how to change it with Claude Code.

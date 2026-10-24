@@ -1,0 +1,78 @@
+/**
+ * Project icons are stored as plain strings in the data (so they survive JSON),
+ * and resolved to Lucide components here. Add new choices to PROJECT_ICONS.
+ */
+import {
+  Atom,
+  BedDouble,
+  BookOpen,
+  Briefcase,
+  Camera,
+  ClipboardList,
+  Code,
+  Dumbbell,
+  FlaskConical,
+  FolderKanban,
+  Gift,
+  Globe,
+  GraduationCap,
+  Heart,
+  House,
+  Landmark,
+  Leaf,
+  Lightbulb,
+  Megaphone,
+  Mic,
+  Newspaper,
+  Palette,
+  PiggyBank,
+  Plane,
+  Podcast,
+  Rocket,
+  ShoppingBag,
+  Sparkles,
+  Store,
+  Users,
+  Workflow,
+  type LucideIcon,
+} from "lucide-react";
+
+export const PROJECT_ICONS: Record<string, LucideIcon> = {
+  landmark: Landmark,
+  workflow: Workflow,
+  camera: Camera,
+  bed: BedDouble,
+  house: House,
+  sparkles: Sparkles,
+  briefcase: Briefcase,
+  flask: FlaskConical,
+  mic: Mic,
+  podcast: Podcast,
+  newspaper: Newspaper,
+  clipboard: ClipboardList,
+  folder: FolderKanban,
+  lightbulb: Lightbulb,
+  rocket: Rocket,
+  heart: Heart,
+  plane: Plane,
+  dumbbell: Dumbbell,
+  book: BookOpen,
+  code: Code,
+  leaf: Leaf,
+  piggybank: PiggyBank,
+  palette: Palette,
+  globe: Globe,
+  shopping: ShoppingBag,
+  store: Store,
+  users: Users,
+  megaphone: Megaphone,
+  graduation: GraduationCap,
+  gift: Gift,
+  atom: Atom,
+};
+
+export const ICON_CHOICES = Object.keys(PROJECT_ICONS);
+
+export function projectIcon(key: string | undefined): LucideIcon {
+  return (key && PROJECT_ICONS[key]) || FolderKanban;
+}

@@ -1,0 +1,106 @@
+# CLAUDE.md: context for Claude Code
+
+Read this first in every session. It explains what Alfred is, who it belongs to, and the rules that keep it working.
+
+## What this project is
+
+**Alfred** is a personal operating system with an AI "chief of staff", inspired by JARVIS. It gives one person a single dashboard for their work, side businesses, property and personal projects, plus an assistant they can talk to (by typing or by voice).
+
+- **Owner:** Shalin. He is the long-term owner and decision-maker for this project.
+- **Origin:** the first version (v1.0, a demo) was built by Shalin's nephew with Claude Code, to show what's possible.
+- **Shalin is not a professional developer.** Explain things in plain English, avoid jargon (or define it), make small changes, and tell him how to check each change in the browser.
+- **The requirements are not fixed.** The six starting workspaces (HMRC, UK Nuclear Agency, London Visual Diary, Airbnb, Flat Sale, Personal) are examples. Shalin is expected to rename, remove, add and redefine anything. When a request conflicts with this file, Shalin's request wins; update this file to match.
+
+## The most important rule: demo vs real
+
+**Everything in Alfred is currently fictional and simulated.**
+
+- All people, emails, bookings, analytics, documents and prices are invented demo data (`src/mock-data/`). Organisation names such as "HMRC" or "UK Nuclear Agency" are illustrative labels only.
+- **No real accounts are connected.** No email, calendar, Instagram, WhatsApp, Airbnb, website or employer system is accessed.
+- "Sending", "publishing", "blocking dates" and "changing prices" only update Alfred's local data file, and the UI says so ("Simulated").
+- The assistant is a **rule-based demo** (`src/core/assistant/mock/`), not an AI model. It understands a defined set of requests and must say so when it can't help. It must never invent facts that aren't in the data.
+
+Never blur this line. Don't label something "connected" or "sent" unless it really is. When a real integration is added, keep the "Demo data" labels on everything that is still fictional.
+
+## How to run it
+
+```bash
+npm install          # first time only
+npm run dev          # start at http://localhost:3000 (stop with Ctrl+C)
+npm run check        # type-check + lint + tests: run after every change
+npm run build        # production build
+npm run demo         # build and start in production mode (smoothest for demos)
+npm run reset-data   # restore the original fictional scenario
+```
+
+Node.js 20.9+ is required (24 LTS recommended). No API keys are needed.
+
+## Architecture in one minute
+
+```
+Browser (React UI) ──dispatch(command)──▶ /api/commands ──▶ executeCommand() ──▶ data/alfred-db.json
+        ▲                                                         (pure business logic)
+        └──────────── updated state comes back ◀──────────────────────────┘
+
+Chat ──▶ /api/assistant ──▶ provider (mock today, Claude later) ──▶ queries + commands
+```
+
+- **One state object** (`AlfredState` in `src/core/types.ts`) holds everything. It is stored in `data/alfred-db.json` (created automatically, git-ignored).
+- **Commands are the only way data changes.** Every change (completing a task, approving an action, creating a project) is a validated command in `src/core/commands/`. The same code runs in the browser (instant UI) and on the server (saved to disk).
+- **Queries** (`src/core/queries.ts`) answer questions about the state. The dashboard, workspaces and assistant all use them, so answers always match the screen.
+- **Privacy scoping** (`src/core/privacy.ts`): when professional work is switched off, `scopeState()` removes that data before the dashboard or assistant sees it.
+- **Approvals:** anything that would affect the outside world is an Approval wrapping a command. Approving runs the command locally.
+- **Integrations** (`src/integrations/`) define the interfaces future real connectors must implement. Today only mocks exist.
+
+Full details: `docs/ARCHITECTURE.md`.
+
+## Where things live
+
+| Path | What's there |
+| --- | --- |
+| `src/app/` | Pages (routes) and API endpoints. Keep pages thin. |
+| `src/components/` | UI. `ui/` primitives, `shared/` reusable pieces, `dashboard/`, `alfred/` (chat), `workspaces/` (one folder per workspace type), `layout/` (sidebar, shell). |
+| `src/core/` | Framework-free business logic: types, commands, queries, briefing, privacy, dates, assistant. No React here. |
+| `src/mock-data/` | The fictional scenario. Dates are relative to "today". |
+| `src/config/` | App name, colours, icons, project templates. |
+| `src/integrations/` | Integration interfaces, mock connectors, the Settings catalogue. |
+| `src/server/` | File storage and assistant provider selection (server-only). |
+| `src/store/` | Client state: data store, chat, dialogs. |
+| `tests/` | Vitest tests for commands and assistant behaviour. |
+| `docs/` | Vision, architecture, scope, handover guide, roadmap, demo guide. |
+
+## How to make common changes
+
+- **Add a task/data action:** add a schema to `src/core/commands/schema.ts`, a handler in `src/core/commands/index.ts`, then call `dispatch({ type: ... })` from the UI. Add a test.
+- **Teach Alfred a new question:** add an intent to `INTENTS` in `src/core/assistant/mock/intents.ts` (order matters: specific actions before broad topics), answer only from queries, and add a test in `tests/assistant.test.ts`.
+- **Add a new specialised workspace:** add a value to `WorkspaceKind` (`src/core/types.ts`), create `src/components/workspaces/<name>/workspace.tsx`, register it in `src/components/workspaces/registry.tsx`. Projects created in the app use the generic, template-driven workspace.
+- **Remove a starting workspace:** delete its project and records from `src/mock-data/` (or archive it in Settings → Workspaces), then run `npm run reset-data` and `npm run check`. Search the code for its id (e.g. `"nuclear"`) to remove special cases.
+- **Change sample data:** edit the files in `src/mock-data/`, then `npm run reset-data`.
+- **Connect a real service:** implement the matching interface in `src/integrations/types.ts`, store credentials in `.env.local` (server-only, never committed), sync into Alfred's records, keep outbound actions behind Approvals, and add disconnect/delete controls. Ask Shalin before connecting anything and check employer policies for work accounts.
+- **Real Claude assistant:** implement `src/core/assistant/claude/index.ts` (currently a placeholder) with the `AssistantProvider` interface, using queries as tools and commands for actions (risky ones as proposals). The key goes in `ANTHROPIC_API_KEY` in `.env.local`. Never expose it to the browser. Never make paid API calls in tests.
+
+## Keeping it maintainable
+
+1. Run `npm run check` after every change; fix all errors before finishing.
+2. Keep business logic in `src/core/` (testable, no React) and UI in `src/components/`.
+3. Never put fake records inside components: data belongs in `src/mock-data/` or comes from the store.
+4. Use the design tokens (`bg-surface`, `text-fg-2`, `border-line`, project colours via `src/config/colors.ts`). Don't hard-code hex colours in components.
+5. Text never uses a project colour; pair a coloured dot/icon with a neutral label.
+6. British English in all copy (colour, organise, £).
+7. Small, reviewable changes. Suggest committing to git after each working step.
+
+## Tech notes and gotchas
+
+- **Next.js 16.4** (App Router, Turbopack). This version differs from older Next.js; when unsure about an API, read the bundled docs in `node_modules/next/dist/docs/` (see `AGENTS.md`). Route `params`/`searchParams` are Promises. **Cache Components is deliberately off**; the root layout calls `connection()` so every request reads fresh local data.
+- **Tailwind CSS v4** via `@tailwindcss/turbopack` (no PostCSS config). Tokens are in `src/app/globals.css`.
+- **lucide-react 1.x** has no brand logos (no Instagram/GitHub icons).
+- **React hooks lint rules are strict** (no setState directly inside effects, no ref writes during render).
+- **Rolling dates:** with Settings → "Keep demo dates current" on, the scenario shifts forward each new day (`src/server/store.ts`). Turn it off once real data is used.
+- Dates: `ISODate` (`"2026-10-24"`) is a local calendar day; use helpers in `src/core/dates.ts`, never `new Date("2026-10-24")` directly.
+
+## Working with Shalin
+
+- Start by asking what he wants to achieve, not which files to change.
+- Explain what you'll change before doing it, and what he should click to check it.
+- Prefer reversible steps. Before big changes, suggest a git commit or a branch ("a safe copy").
+- If a request would connect real accounts, send real messages or spend money (e.g. paid APIs), stop and confirm first.
