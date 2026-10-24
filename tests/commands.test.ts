@@ -96,6 +96,24 @@ describe("commands", () => {
   });
 });
 
+describe("review fixes", () => {
+  it("only resolves a notification from its own subject", () => {
+    const h = harness();
+    h.exec({ type: "message.markReviewed", messageId: "msg-sale-crestway" });
+    expect(h.state.notifications.find((n) => n.id === "nt-sale-lpe1")?.status).toBe("open");
+    h.exec({ type: "message.markReviewed", messageId: "msg-air-maria" });
+    expect(h.state.notifications.find((n) => n.id === "nt-air-cleaner")?.status).toBe("open");
+    h.exec({ type: "message.markReviewed", messageId: "msg-sale-hannah" });
+    expect(h.state.notifications.find((n) => n.id === "nt-sale-hannah")?.status).toBe("resolved");
+  });
+
+  it("refuses to block or price dates in the past", () => {
+    const h = harness();
+    expect(() => h.exec({ type: "airbnb.blockDates", propertyId: "prop-larkspur", checkIn: "2026-01-05", checkOut: "2026-01-07" })).toThrow(/past/);
+    expect(() => h.exec({ type: "airbnb.setPriceOverride", propertyId: "prop-larkspur", start: "2026-01-05", end: "2026-01-06", rate: 150, reason: "x" })).toThrow(/today onwards/);
+  });
+});
+
 describe("rolling dates", () => {
   it("moves the whole scenario forward so it stays current", () => {
     const s = buildSeedState(MONDAY);

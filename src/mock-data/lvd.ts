@@ -143,7 +143,7 @@ export function seedLvd(c: SeedContext): Fragment {
         "New photography enquiry from Amelia Clarke",
         "Personal branding shoot (£420) via the website. She'd like a weekday morning in early November.",
         c.at(0, "06:52"),
-        [ref("enquiry", "enq-amelia"), ref("message", "msg-lvd-amelia")],
+        [ref("message", "msg-lvd-amelia"), ref("enquiry", "enq-amelia")],
         ["review", "draft_reply", "open_project"],
       ),
       notification(

@@ -233,7 +233,7 @@ export function seedAirbnb(c: SeedContext): Partial<AlfredState> {
         "Checkout tomorrow: Elena & Marco Rossi",
         "Checkout at 11:00, same-day turnover before Lukas arrives at 15:00.",
         c.at(0, "06:00"),
-        [ref("booking", "bk-rossi"), ref("task", "t-air-clean")],
+        [ref("task", "t-air-clean"), ref("booking", "bk-rossi")],
         ["review", "resolve", "open_project"],
       ),
     ],

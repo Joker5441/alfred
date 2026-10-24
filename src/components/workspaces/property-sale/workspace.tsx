@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlays";
 import { Card, CardHeader, Progress } from "@/components/ui/primitives";
 import { toISODate } from "@/core/dates";
-import { fmtDate, fmtDay } from "@/core/format";
+import { fmtDate, fmtDay, fmtDayLower } from "@/core/format";
 import { flatSaleStatus } from "@/core/queries";
 import type { Project } from "@/core/types";
 import { cn } from "@/lib/utils";
@@ -21,7 +21,9 @@ function StageTracker({ project }: { project: Project }) {
     <Card className="p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[12px] text-muted">Agreed price £465,000 · buyers James & Nadia Holloway (fictional)</p>
+          {project.details?.keyFacts && (
+            <p className="text-[12px] text-muted">{project.details.keyFacts.slice(0, 2).map((f) => `${f.label}: ${f.value}`).join(" · ")}</p>
+          )}
           <p className="mt-0.5 text-[15px] font-semibold text-fg">
             Current stage: {s.current?.title ?? "Complete"} <span className="font-normal text-muted">· {s.progress}% through</span>
           </p>
@@ -94,7 +96,7 @@ function Blockers({ project }: { project: Project }) {
         {s.overdue.map((t) => (
           <div key={t.id} className="rounded-xl border border-warning/30 bg-warning/5 p-3">
             <p className="text-[13.5px] font-medium text-fg">Overdue: {t.title}</p>
-            <p className="mt-0.5 text-[12.5px] text-fg-2">Was due {fmtDay(t.dueDate!, now).toLowerCase()}</p>
+            <p className="mt-0.5 text-[12.5px] text-fg-2">Was due {fmtDayLower(t.dueDate!, now)}</p>
           </div>
         ))}
         {!s.outstandingDocs.length && !s.overdue.length && <p className="text-[13px] text-muted">Nothing is blocking the sale right now.</p>}

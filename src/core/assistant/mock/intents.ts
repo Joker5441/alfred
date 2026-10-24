@@ -17,12 +17,13 @@ import {
   capitalise,
   countOf,
   fmtDate,
-  fmtDay,
+  fmtDay, fmtDayLower,
   fmtDayInSentence,
   fmtMoney,
   fmtNumber,
   fmtPercent,
   fmtRange,
+  fmtRelative,
   fmtTime,
   joinList,
   partOfDay,
@@ -107,6 +108,25 @@ function excludedMention(ctx: IntentContext): Project | undefined {
   return mentionedProjects(ctx.norm, ctx.deps.fullState).find((p) => p.status === "active" && p.professional && !isProjectIncluded(ctx.deps.fullState.settings, p));
 }
 
+/**
+ * True for questions ("Have I finished the slides?") as opposed to requests
+ * ("Mark the slides as done", "Can you add a task…?"). Action intents must not
+ * change data in response to a question.
+ */
+export function isQuestion(c: Pick<IntentContext, "text" | "norm">): boolean {
+  const n = c.norm.replace(/^(please |ok |okay |hey )+/, "");
+  if (/^(can|could|would|will) you (tell|let) me\b/.test(n)) return true;
+  if (/^(can|could|would|will) you\b/.test(n)) return false;
+  return /\?\s*$/.test(c.text) || /^(have|has|had|did|do|does|is|are|was|were|am|what|what's|whats|when|where|which|who|whose|why|how|any)\b/.test(n);
+}
+
+/** True when the sentence clearly concerns a different project than `projectId`. */
+function aboutOtherProject(c: IntentContext, projectId: string): boolean {
+  return mentionedProjects(c.norm, c.deps.fullState).some((p) => p.id !== projectId);
+}
+
+const GUEST_CONTEXT = /\b(guests?|flat|airbnb|larkspur|stay\w*|booking)\b/;
+
 function exclusionNote(ctx: IntentContext): string {
   const ex = excludedByPrivacy(ctx.deps.fullState);
   return ex.length ? ` (${joinList(ex.map((p) => p.shortName))} ${ex.length === 1 ? "is" : "are"} excluded in your privacy settings, so ${ex.length === 1 ? "it isn't" : "they aren't"} included.)` : "";
@@ -114,7 +134,7 @@ function exclusionNote(ctx: IntentContext): string {
 
 function taskLine(state: AlfredState, t: Task, now: Date): string {
   const today = toISODate(now);
-  const due = t.dueDate ? (t.dueDate < today ? "overdue" : `due ${fmtDay(t.dueDate, now).toLowerCase()}`) : "no due date";
+  const due = t.dueDate ? (t.dueDate < today ? "overdue" : `due ${fmtDayLower(t.dueDate, now)}`) : "no due date";
   return `${t.title} (${shortName(state, t.projectId)}, ${due})`;
 }
 
@@ -232,7 +252,8 @@ export const INTENTS: Intent[] = [
     id: "create_task",
     examples: ["Create a task to follow up with the estate agent", "Remind me to call Tom tomorrow"],
     match: (c) =>
-      /\b(create|add|make|set|new|put)\b.{0,20}\b(task|to-?do|reminder|action)\b/.test(c.norm) || /^remind me to\b/.test(c.norm) || /\badd .+ to my (to-?do|task) list\b/.test(c.norm),
+      !isQuestion(c) &&
+      (/\b(create|add|make|set|new|put)\b.{0,20}\b(task|to-?do|reminder|action)\b/.test(c.norm) || /\bremind me to\b/.test(c.norm) || /\badd .+ to my (to-?do|task) list\b/.test(c.norm)),
     run: (c) => {
       const m =
         c.text.match(/\b(?:task|to-?do|reminder|action)\b\s*(?:to|for|called|named|:|-)?\s*(.+)$/i) ??
@@ -262,7 +283,7 @@ export const INTENTS: Intent[] = [
       const result = c.deps.run({ type: "task.create", projectId: project.id, title, priority, dueDate, source: "alfred" });
       return reply(
         "create_task",
-        `Done. I've added "${title}" to **${project.shortName}**, due ${fmtDay(dueDate, c.deps.now).toLowerCase()}${priority !== "medium" ? ` (${priority} priority)` : ""}. It's on your unified to-do list too.`,
+        `Done. I've added "${title}" to **${project.shortName}**, due ${fmtDayLower(dueDate, c.deps.now)}${priority !== "medium" ? ` (${priority} priority)` : ""}. It's on your unified to-do list too.`,
         { blocks: result.ref ? [{ type: "tasks", taskIds: [result.ref.id] }] : undefined, actions: [result] },
       );
     },
@@ -271,6 +292,7 @@ export const INTENTS: Intent[] = [
     id: "complete_task",
     examples: ["Mark the cleaning task as complete", "I've finished the slides"],
     match: (c) =>
+      !isQuestion(c) &&
       /\b(mark|tick|check off|cross off|complete|finish(ed)?|done with|i'?ve done|i have done|i'?ve finished|i have finished)\b/.test(c.norm) &&
       !/\b(create|add|new)\b.*\btask\b/.test(c.norm) &&
       !/\bproject\b/.test(c.norm),
@@ -296,6 +318,35 @@ export const INTENTS: Intent[] = [
         `Done. I've marked "${best.title}" (${shortName(S(c), best.projectId)}) as complete. It's updated everywhere, including the ${shortName(S(c), best.projectId)} workspace.${note}`,
         { blocks: [{ type: "tasks", taskIds: [best.id] }], actions: [result] },
       );
+    },
+  },
+  {
+    id: "task_status",
+    examples: ["Have I finished the slides?", "Is the cleaning done?"],
+    match: (c) => isQuestion(c) && /\b(finish(ed)?|complete(d)?|done|tick(ed)? off)\b/.test(c.norm) && !/\bproject\b/.test(c.norm),
+    run: (c) => {
+      const excluded = excludedMention(c);
+      if (excluded) return excludedReply(excluded);
+      const ranked = rankTasks(c.norm, S(c).tasks);
+      if (!ranked.length || ranked[0].score < 2) {
+        return reply("task_status", "I couldn't find a task matching that. Could you give me a few words from its title?", {
+          blocks: [{ type: "links", links: [{ label: "Open your tasks", href: "/tasks" }] }],
+        });
+      }
+      const t = ranked[0].task;
+      const project = shortName(S(c), t.projectId);
+      if (t.status === "done") {
+        return reply("task_status", `Yes. "${t.title}" (${project}) was completed ${fmtRelative(t.completedAt ?? t.createdAt, c.deps.now)}.`, {
+          blocks: [{ type: "tasks", taskIds: [t.id] }],
+        });
+      }
+      const state = t.status === "in_progress" ? "in progress" : t.status === "waiting" ? "waiting on someone" : "still open";
+      const due = t.dueDate ? (t.dueDate < c.today ? ", and it's overdue" : `, due ${fmtDayLower(t.dueDate, c.deps.now)}`) : "";
+      return reply("task_status", `Not yet. "${t.title}" (${project}) is ${state}${due}. Would you like me to mark it as done?`, {
+        blocks: [{ type: "tasks", taskIds: [t.id] }],
+        followUp: { yesPrompt: `Mark "${t.title}" as complete` },
+        suggestions: [`Mark "${t.title}" as complete`],
+      });
     },
   },
   {
@@ -343,10 +394,22 @@ export const INTENTS: Intent[] = [
           suggestions: ["Reserve the flat for next weekend", "Reserve the flat this weekend"],
         });
       }
-      const stay = stayFromWhen(when, c.today);
+      let stay = stayFromWhen(when, c.today);
+      let preface = "";
+      if (stay.checkOut <= c.today) {
+        if (when.kind !== "weekend") {
+          return reply("airbnb_block", "Those dates are already in the past. Which upcoming dates would you like to reserve?", { suggestions: ["Reserve the flat for next weekend"] });
+        }
+        stay = { ...weekendStay(c.today, when.offset + 1), label: "next weekend" };
+        preface = "This weekend is already over, so I've looked at next weekend. ";
+      } else if (stay.checkIn < c.today) {
+        stay = { ...stay, checkIn: c.today };
+        preface = "Part of that is already in the past, so I've started from tonight. ";
+      }
       const nights = eachNight(stay.checkIn, stay.checkOut);
       const availability = checkAvailability(S(c), property.id, stay.checkIn, stay.checkOut);
-      const interpretation = when.kind === "weekend" ? `I've taken "${when.label}" to mean ${fmtRange(stay.checkIn, stay.checkOut)} (Friday and Saturday nights). ` : "";
+      const interpretation =
+        preface || (when.kind === "weekend" ? `I've taken "${when.label}" to mean ${fmtRange(stay.checkIn, stay.checkOut)} (Friday and Saturday nights). ` : "");
       if (availability.available) {
         return reply(
           "airbnb_block",
@@ -411,6 +474,7 @@ export const INTENTS: Intent[] = [
       if (when) {
         const stay = stayFromWhen(when, c.today);
         const lastNight = addDaysISO(stay.checkOut, -1);
+        if (lastNight < c.today) return reply("airbnb_price", "Those dates are already in the past. Which upcoming dates should the new price apply to?");
         command = { type: "airbnb.setPriceOverride", propertyId: property.id, start: stay.checkIn, end: lastNight, rate: amount, reason: `Set by Shalin via Alfred` };
         title = `Set ${fmtMoney(amount)}/night for ${fmtRange(stay.checkIn, lastNight)}`;
       } else if (/weekday|weeknight|week night/.test(c.norm)) {
@@ -493,7 +557,7 @@ export const INTENTS: Intent[] = [
         "contact",
         `${contact.name} is ${/^(the|a|an)\b/i.test(contact.role) ? "" : "your "}${contact.role.toLowerCase()} at ${contact.organisation}.` +
           `${contact.phone ? ` Phone: ${contact.phone} (fictional).` : ""}${contact.email ? ` Email: ${contact.email} (fictional).` : ""}` +
-          `${last ? ` Their latest message was "${last.subject}", ${fmtDay(last.receivedAt, c.deps.now).toLowerCase()}.` : ""}`,
+          `${last ? ` Their latest message was "${last.subject}", ${fmtDayLower(last.receivedAt, c.deps.now)}.` : ""}`,
         { suggestions: last ? [`Draft a reply to ${contact.name.split(" ")[0]}`] : undefined },
       );
     },
@@ -537,29 +601,34 @@ export const INTENTS: Intent[] = [
   {
     id: "airbnb_checkout",
     examples: ["When is the next Airbnb checkout?", "When is the next guest checking out?"],
-    match: (c) => /check(ing)?[ -]?out|leaving|depart/.test(c.norm) && !/\bsale\b/.test(c.norm),
+    match: (c) =>
+      (/check(ing)?[ -]?out/.test(c.norm) || (/\b(leaving|depart\w*)\b/.test(c.norm) && GUEST_CONTEXT.test(c.norm))) && !aboutOtherProject(c, "airbnb"),
     run: (c) => {
       const b = nextCheckout(S(c), c.deps.now);
       const property = mainProperty(S(c));
       if (!b || !property) return reply("airbnb_checkout", "There are no upcoming guest checkouts in the calendar.");
-      const clean = openTasks(S(c)).find((t) => t.tags.includes("cleaning") && t.links.some((l) => l.kind === "booking" && l.id === b.id) && /clean/i.test(t.title));
-      const confirm = openTasks(S(c)).find((t) => t.id === "t-air-confirm");
+      const linked = openTasks(S(c)).filter((t) => t.tags.includes("cleaning") && t.links.some((l) => l.kind === "booking" && l.id === b.id));
+      const clean = linked.find((t) => /clean/i.test(t.title));
+      const prep = linked.filter((t) => t !== clean);
+      const cleaner = clean?.assignee?.split(" ")[0];
       const next = guestBookings(S(c)).find((x) => x.checkIn === b.checkOut);
       const parts = [
         `The next checkout is ${b.guestName}, ${fmtDayInSentence(b.checkOut, c.deps.now)} (${fmtDate(b.checkOut)}) at ${property.checkOutTime}.`,
-        clean ? `The turnover clean is booked for ${clean.dueTime ?? "after checkout"} with ${clean.assignee ?? "your cleaner"}${confirm ? ", but Maria still needs confirming" : ""}.` : "There's no open cleaning task for this checkout.",
+        clean ? `The turnover clean is booked for ${clean.dueTime ?? "after checkout"} with ${clean.assignee ?? "your cleaner"}.` : "There's no open cleaning task for this checkout.",
+        prep.length ? `Still to do first: ${joinList(prep.map((t) => `"${t.title}"`))}.` : "",
         next ? `${next.guestName} checks in the same day at ${property.checkInTime}, so it's a same-day turnover.` : "",
       ];
       return reply("airbnb_checkout", parts.filter(Boolean).join(" "), {
-        blocks: [{ type: "booking", bookingId: b.id }, ...(clean ? [{ type: "tasks" as const, taskIds: [clean.id, ...(confirm ? [confirm.id] : [])] }] : [])],
-        suggestions: confirm ? ["Mark the cleaning task as complete", "Draft a reply to Maria"] : ["Reserve the flat for next weekend"],
+        blocks: [{ type: "booking", bookingId: b.id }, ...(linked.length ? [{ type: "tasks" as const, taskIds: [...(clean ? [clean.id] : []), ...prep.map((t) => t.id)] }] : [])],
+        suggestions: clean ? ["Mark the cleaning task as complete", ...(cleaner ? [`Draft a reply to ${cleaner}`] : [])] : ["Reserve the flat for next weekend"],
       });
     },
   },
   {
     id: "airbnb_checkin",
     examples: ["Who is arriving next at the flat?", "When is the next check-in?"],
-    match: (c) => /check(ing)?[ -]?in|arriv|next guest|who'?s (coming|staying)/.test(c.norm) && !/\bsale\b/.test(c.norm),
+    match: (c) =>
+      (/check(ing)?[ -]?in\b/.test(c.norm) || /next guest|who'?s (coming|staying)/.test(c.norm) || (/arriv/.test(c.norm) && GUEST_CONTEXT.test(c.norm))) && !aboutOtherProject(c, "airbnb"),
     run: (c) => {
       const b = nextCheckin(S(c), c.deps.now);
       const stay = currentStay(S(c), c.deps.now);
@@ -610,7 +679,7 @@ export const INTENTS: Intent[] = [
       return reply(
         "airbnb_overview",
         `The Larkspur Flat (demo data): ${fmtPercent(occ, 0)} occupied over the last 30 days, with ${fmtMoney(months[1]?.revenue ?? 0)} earned so far this month. ` +
-          `${stay ? `${stay.guestName} are staying now` : "The flat is empty tonight"}${out ? `, next checkout ${fmtDay(out.checkOut, c.deps.now).toLowerCase()}` : ""}. ` +
+          `${stay ? `${stay.guestName} are staying now` : "The flat is empty tonight"}${out ? `, next checkout ${fmtDayLower(out.checkOut, c.deps.now)}` : ""}. ` +
           `Tonight's rate is ${fmtMoney(tonight.rate)}. There ${tasks.length === 1 ? "is" : "are"} ${countOf(tasks.length, "open task")} for the flat.`,
         {
           blocks: [
@@ -722,7 +791,7 @@ export const INTENTS: Intent[] = [
       if (!top.length) return reply("priorities", "You have no open tasks. Enjoy it!");
       const [first, ...rest] = top;
       const text =
-        `Your highest-priority task is **${first.title}** (${shortName(S(c), first.projectId)}, ${first.dueDate && first.dueDate < c.today ? "overdue" : `due ${fmtDay(first.dueDate ?? c.today, c.deps.now).toLowerCase()}`}).` +
+        `Your highest-priority task is **${first.title}** (${shortName(S(c), first.projectId)}, ${first.dueDate && first.dueDate < c.today ? "overdue" : `due ${fmtDayLower(first.dueDate ?? c.today, c.deps.now)}`}).` +
         `${rest.length ? ` After that: ${joinList(rest.map((t) => taskLine(S(c), t, c.deps.now)))}.` : ""}` +
         `${attention.length ? ` Also urgent: ${joinList(attention.slice(0, 2).map((n) => n.title.toLowerCase()))}.` : ""}${exclusionNote(c)}`;
       return reply("priorities", text, {

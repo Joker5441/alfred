@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkAvailability, weekendStay } from "@/core/queries";
 import { toISODate } from "@/core/dates";
-import { harness, MONDAY, SATURDAY } from "./helpers";
+import { harness, MONDAY, SATURDAY, SUNDAY } from "./helpers";
 
 describe("Alfred demo assistant: answers come from the data", () => {
   it("greets and offers a rundown, then gives the briefing on 'yes'", async () => {
@@ -157,5 +157,63 @@ describe("Alfred demo assistant: privacy and honesty", () => {
     const h = harness();
     expect((await h.ask("Read me the news")).intent).toBe("news");
     expect((await h.ask("Post the florist photo on Instagram")).intent).toBe("outside_action");
+  });
+});
+
+describe("Alfred demo assistant: review fixes", () => {
+  it("answers questions about tasks without changing anything", async () => {
+    for (const q of ["Have I finished the slides?", "Is the cleaning complete?"]) {
+      const h = harness();
+      const before = JSON.stringify(h.state.tasks);
+      const r = await h.ask(q);
+      expect(r.intent).toBe("task_status");
+      expect(r.text).toMatch(/^Not yet\./);
+      expect(JSON.stringify(h.state.tasks)).toBe(before);
+    }
+  });
+
+  it("does not create tasks from questions", async () => {
+    const h = harness();
+    const count = h.state.tasks.length;
+    await h.ask("What's the new action plan for HMRC?");
+    expect(h.state.tasks.length).toBe(count);
+  });
+
+  it("still acts on polite requests and on 'yes' after a status question", async () => {
+    const h = harness();
+    await h.ask("Can you mark the cleaning task as complete?");
+    expect(h.state.tasks.find((t) => t.id === "t-air-clean")?.status).toBe("done");
+
+    const h2 = harness();
+    const status = await h2.ask("Have I finished the slides?");
+    await h2.ask("Yes", status.followUp);
+    expect(h2.state.tasks.find((t) => t.id === "t-hmrc-slides")?.status).toBe("done");
+  });
+
+  it("keeps flat-sale questions out of the Airbnb answers", async () => {
+    const h = harness();
+    expect((await h.ask("Has the leasehold pack arrived?")).intent).toBe("flat_sale");
+    expect((await h.ask("When will the FENSA certificate arrive?")).intent).toBe("flat_sale");
+    expect((await h.ask("When is the next guest checking out?")).intent).toBe("airbnb_checkout");
+    expect((await h.ask("Who is arriving next at the flat?")).intent).toBe("airbnb_checkin");
+  });
+
+  it("lists checkout preparation from the data instead of hard-coded names", async () => {
+    const r = await harness().ask("When is the next Airbnb checkout?");
+    expect(r.text).toContain('Still to do first: "Confirm Maria for tomorrow\'s turnover"');
+  });
+
+  it("never proposes reserving nights that have already passed", async () => {
+    const r = await harness(SUNDAY).ask("Reserve the flat this weekend");
+    if (r.proposal?.command.type !== "airbnb.blockDates") throw new Error("expected a block proposal");
+    expect(r.proposal.command.checkIn >= "2026-10-25").toBe(true);
+    expect(r.text).toContain("already over");
+  });
+
+  it("copes with contact names that contain regex characters", async () => {
+    const h = harness();
+    h.state = { ...h.state, contacts: [...h.state.contacts, { id: "c-mum", name: "(Mum)+ Lee", role: "Family", organisation: "Family", projectIds: ["personal"], kind: "personal" }] };
+    const r = await h.ask("What should I prioritise?");
+    expect(r.intent).toBe("priorities");
   });
 });

@@ -54,16 +54,29 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const messagesRef = React.useRef(messages);
   const voice = state.settings.voice;
 
+  // Saving only starts once the saved history has been restored, so the empty
+  // first render (and React Strict Mode's double effects in dev) never overwrite it.
+  const [restored, setRestored] = React.useState(false);
   React.useEffect(() => {
     // Browser-only storage can only be read after hydration.
-    const saved = readLocal<ChatMessage[]>(STORAGE_KEY, []);
-    const id = window.setTimeout(() => setMessages(saved), 0);
+    const today = new Date().toDateString();
+    const saved = readLocal<ChatMessage[]>(STORAGE_KEY, []).map((m) =>
+      m.proposalState === "pending" && new Date(m.at).toDateString() !== today
+        ? { ...m, proposalState: "cancelled" as const, proposalResult: "This suggestion has expired. Ask Alfred again." }
+        : m,
+    );
+    const id = window.setTimeout(() => {
+      setMessages(saved);
+      setRestored(true);
+    }, 0);
     return () => window.clearTimeout(id);
   }, []);
   React.useEffect(() => {
     messagesRef.current = messages;
-    writeLocal(STORAGE_KEY, messages.slice(-60));
   }, [messages]);
+  React.useEffect(() => {
+    if (restored) writeLocal(STORAGE_KEY, messages.slice(-60));
+  }, [messages, restored]);
 
   const activeSpeakingId = speech.speaking ? speakingId : null;
   const speakMessage = React.useCallback(

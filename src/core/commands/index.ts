@@ -59,9 +59,15 @@ function must<T>(value: T | undefined, what: string): T {
   return value;
 }
 
-function resolveLinkedNotifications(s: AlfredState, ctx: CommandContext, ref: EntityRef) {
+/**
+ * Resolves open notifications whose subject (their first link) is this record.
+ * Other links are context only: reviewing a related email must not clear an
+ * alert about something that is still outstanding.
+ */
+function resolveNotificationsAbout(s: AlfredState, ctx: CommandContext, ref: EntityRef) {
   for (const n of s.notifications) {
-    if (n.status === "open" && n.links.some((l) => l.kind === ref.kind && l.id === ref.id)) {
+    const subject = n.links[0];
+    if (n.status === "open" && subject?.kind === ref.kind && subject.id === ref.id) {
       n.status = "resolved";
       n.resolvedAt = ctx.now.toISOString();
     }
@@ -105,7 +111,7 @@ const handlers: { [K in CommandType]: Handler<K> } = {
     const t = must(s.tasks.find((x) => x.id === cmd.taskId), "That task");
     t.status = "done";
     t.completedAt = ctx.now.toISOString();
-    resolveLinkedNotifications(s, ctx, { kind: "task", id: t.id });
+    resolveNotificationsAbout(s, ctx, { kind: "task", id: t.id });
     log(s, ctx, { projectId: t.projectId, summary: `${who(ctx)} completed "${t.title}"`, icon: "task", links: [{ kind: "task", id: t.id }] });
     return { summary: `Marked "${t.title}" as complete.`, ref: { kind: "task", id: t.id }, undo: { type: "task.reopen", taskId: t.id } };
   },
@@ -150,7 +156,7 @@ const handlers: { [K in CommandType]: Handler<K> } = {
   "message.markReviewed": (s, cmd, ctx) => {
     const m = must(s.messages.find((x) => x.id === cmd.messageId), "That message");
     if (m.status !== "replied") m.status = "reviewed";
-    resolveLinkedNotifications(s, ctx, { kind: "message", id: m.id });
+    resolveNotificationsAbout(s, ctx, { kind: "message", id: m.id });
     log(s, ctx, { projectId: m.projectId, summary: `${who(ctx)} reviewed "${m.subject}" from ${m.fromName}`, icon: "message", links: [{ kind: "message", id: m.id }] });
     return { summary: `Marked "${m.subject}" as reviewed.`, ref: { kind: "message", id: m.id }, undo: { type: "message.markUnread", messageId: m.id } };
   },
@@ -171,7 +177,7 @@ const handlers: { [K in CommandType]: Handler<K> } = {
     m.thread.push({ id: newId("th"), from: "shalin", body: cmd.body, at: ctx.now.toISOString(), simulated: true });
     m.status = "replied";
     m.draft = undefined;
-    resolveLinkedNotifications(s, ctx, { kind: "message", id: m.id });
+    resolveNotificationsAbout(s, ctx, { kind: "message", id: m.id });
     log(s, ctx, {
       projectId: m.projectId,
       summary: `Reply to ${m.fromName} marked as sent (simulated, nothing was actually sent)`,
@@ -319,6 +325,7 @@ const handlers: { [K in CommandType]: Handler<K> } = {
   "airbnb.blockDates": (s, cmd, ctx) => {
     const property = must(s.properties.find((p) => p.id === cmd.propertyId), "That property");
     if (cmd.checkOut <= cmd.checkIn) throw new CommandError("The end date must be after the start date.");
+    if (cmd.checkIn < toISODate(ctx.now)) throw new CommandError("Those dates are in the past. Choose dates from today onwards.");
     const availability = checkAvailability(s, property.id, cmd.checkIn, cmd.checkOut);
     if (!availability.available) {
       const clash = availability.conflicts.map((b) => `${b.guestName} (${fmtRange(b.checkIn, b.checkOut)})`).join(", ");
@@ -379,6 +386,7 @@ const handlers: { [K in CommandType]: Handler<K> } = {
   "airbnb.setPriceOverride": (s, cmd, ctx) => {
     const p = must(s.properties.find((x) => x.id === cmd.propertyId), "That property");
     if (cmd.end < cmd.start) throw new CommandError("The end date must be on or after the start date.");
+    if (cmd.start < toISODate(ctx.now)) throw new CommandError("Custom prices can only be set from today onwards.");
     p.priceOverrides = p.priceOverrides.filter((o) => o.end < cmd.start || o.start > cmd.end);
     const id = newId("po");
     p.priceOverrides.push({ id, start: cmd.start, end: cmd.end, rate: cmd.rate, reason: cmd.reason });

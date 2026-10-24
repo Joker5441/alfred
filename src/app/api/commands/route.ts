@@ -1,10 +1,13 @@
 import { CommandError, executeCommand, type CommandResult } from "@/core/commands";
+import { rejectUnsafeRequest } from "@/server/request-guard";
 import { mutateState } from "@/server/store";
 
 export const dynamic = "force-dynamic";
 
 /** Applies one command to the local data file and returns the updated state. */
 export async function POST(request: Request) {
+  const refused = rejectUnsafeRequest(request, { json: true });
+  if (refused) return refused;
   let body: { command?: unknown; actor?: "shalin" | "alfred" };
   try {
     body = await request.json();

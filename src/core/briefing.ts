@@ -3,7 +3,7 @@
  * Alfred's "morning briefing" answer both use this, so they always agree.
  */
 import { addDaysISO, toISODate } from "./dates";
-import { capitalise, countOf, fmtDay, fmtTime, joinList, partOfDay } from "./format";
+import { capitalise, countOf, fmtDayLower, fmtTime, joinList, partOfDay } from "./format";
 import {
   currentStay,
   flatSaleStatus,
@@ -66,7 +66,7 @@ export function buildBriefing(state: AlfredState, now: Date, opts: { userName: s
     : [{ text: todayItems.length ? "Nothing else in your calendar today." : "Your calendar is clear today." }];
 
   const priorities = top.map((t) => ({
-    text: `${t.title} · ${projectById(state, t.projectId)?.shortName ?? ""}${t.dueDate ? `, ${t.dueDate < today ? "overdue" : fmtDay(t.dueDate, now).toLowerCase()}` : ""}`,
+    text: `${t.title} · ${projectById(state, t.projectId)?.shortName ?? ""}${t.dueDate ? `, ${t.dueDate < today ? "overdue" : fmtDayLower(t.dueDate, now)}` : ""}`,
     projectId: t.projectId,
     href: `/tasks?task=${t.id}`,
     tone: (t.priority === "urgent" || (t.dueDate && t.dueDate < today) ? "urgent" : "normal") as BriefingItem["tone"],
@@ -94,7 +94,7 @@ export function buildBriefing(state: AlfredState, now: Date, opts: { userName: s
   if (checkout) {
     const followOn = checkin && checkin.checkIn === checkout.checkOut ? `; ${checkin.guestName} arrives the same day` : "";
     projects.push({
-      text: `Airbnb: ${checkout.guestName} check out ${fmtDay(checkout.checkOut, now).toLowerCase()} at ${state.properties[0]?.checkOutTime ?? "11:00"}${followOn}.`,
+      text: `Airbnb: ${checkout.guestName} check out ${fmtDayLower(checkout.checkOut, now)} at ${state.properties[0]?.checkOutTime ?? "11:00"}${followOn}.`,
       projectId: "airbnb",
       href: "/projects/airbnb",
     });
@@ -130,7 +130,7 @@ export function buildBriefing(state: AlfredState, now: Date, opts: { userName: s
   }
   if (top[0]) spoken.push(`Your top priority is: ${top[0].title}.`);
   if (attention.length) spoken.push(`Also needing attention: ${joinList(attention.slice(0, 3).map((n) => n.title.replace(/\.$/, "")))}.`);
-  if (checkout) spoken.push(`At the flat, ${checkout.guestName} check out ${fmtDay(checkout.checkOut, now).toLowerCase()}.`);
+  if (checkout) spoken.push(`At the flat, ${checkout.guestName} check out ${fmtDayLower(checkout.checkOut, now)}.`);
   if (excludedNote) spoken.push(excludedNote);
   spoken.push("Would you like more detail on any of these?");
 

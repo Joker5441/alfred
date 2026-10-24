@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlays";
 import { Badge, Card, CardHeader, DemoBadge, EmptyState, Input, Label } from "@/components/ui/primitives";
 import { addDaysISO, eachNight, parseDate, startOfWeekISO, toISODate } from "@/core/dates";
-import { fmtDate, fmtDay, fmtMoney, fmtPercent, fmtRange } from "@/core/format";
+import { fmtDate, fmtDay, fmtDayLower, fmtMoney, fmtPercent, fmtRange } from "@/core/format";
 import { checkAvailability, confirmedBookings, currentStay, nextCheckin, nextCheckout, nightlyRate, occupancy, revenueByMonth } from "@/core/queries";
 import type { Booking, Project, Property } from "@/core/types";
 import { cn } from "@/lib/utils";
@@ -56,7 +56,7 @@ function Overview({ property }: { property: Property }) {
             <p className="text-fg-2">{stay ? <>Guests staying: <span className="font-medium text-fg">{stay.guestName}</span> until {fmtDate(stay.checkOut)}.</> : "The flat is empty tonight."}</p>
             {inb && (
               <p className="text-fg-2">
-                Next arrival: <span className="font-medium text-fg">{inb.guestName}</span>, {fmtDay(inb.checkIn, now).toLowerCase()} from {property.checkInTime}.
+                Next arrival: <span className="font-medium text-fg">{inb.guestName}</span>, {fmtDayLower(inb.checkIn, now)} from {property.checkInTime}.
               </p>
             )}
             <p className="text-fg-2">
@@ -386,7 +386,7 @@ export function RentalWorkspace({ project }: { project: Project }) {
   const { scoped } = useAlfred();
   const property = scoped.properties.find((p) => p.projectId === project.id);
   if (!property) return <EmptyState title="No property set up" />;
-  const cleaner = scoped.contacts.find((c) => c.id === "c-maria");
+  const cleaner = scoped.contacts.find((c) => c.projectIds.includes(project.id) && /clean/i.test(c.role));
   return (
     <Tabs defaultValue="overview" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -411,12 +411,14 @@ export function RentalWorkspace({ project }: { project: Project }) {
       <TabsContent value="cleaning" className="space-y-5">
         {cleaner && (
           <Card className="flex flex-wrap items-center gap-3 p-4">
-            <span className="flex size-9 items-center justify-center rounded-full bg-surface-3 text-[13px] font-semibold">M</span>
+            <span className="flex size-9 items-center justify-center rounded-full bg-surface-3 text-[13px] font-semibold">{cleaner.name.charAt(0)}</span>
             <div className="min-w-0 flex-1">
               <p className="text-[13.5px] font-medium text-fg">
                 {cleaner.name} · {cleaner.organisation}
               </p>
-              <p className="text-[12px] text-muted">{cleaner.phone} (fictional) · usual turnover window 11:30–14:00</p>
+              <p className="text-[12px] text-muted">
+                {[cleaner.phone && `${cleaner.phone} (fictional)`, cleaner.notes].filter(Boolean).join(" · ")}
+              </p>
             </div>
             <Badge tone="outline">Cleaner</Badge>
           </Card>

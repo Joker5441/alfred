@@ -87,6 +87,34 @@ function IntegrationCard({ info }: { info: IntegrationInfo }) {
   );
 }
 
+/** Moves freely while dragging and saves once, when the slider is released. */
+function RateSlider({ value, onCommit }: { value: number; onCommit: (rate: number) => void }) {
+  const [draft, setDraft] = React.useState<number | null>(null);
+  const shown = draft ?? value;
+  const commit = () => {
+    if (draft !== null && draft !== value) onCommit(draft);
+    setDraft(null);
+  };
+  return (
+    <div className="flex items-center gap-3">
+      <input
+        type="range"
+        min={0.7}
+        max={1.4}
+        step={0.05}
+        value={shown}
+        onChange={(e) => setDraft(Number(e.target.value))}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+        className="w-40 accent-[var(--accent)]"
+        aria-label="Speaking speed"
+      />
+      <span className="w-10 text-[12.5px] text-muted tabular-nums">{shown.toFixed(2)}×</span>
+    </div>
+  );
+}
+
 export function SettingsView({ claudeReady, dataFile }: { claudeReady: boolean; dataFile: string }) {
   const { state, dispatch, resetDemo, now } = useAlfred();
   const s = state.settings;
@@ -200,10 +228,7 @@ export function SettingsView({ claudeReady, dataFile }: { claudeReady: boolean; 
             <Row
               title="Speaking speed"
               control={
-                <div className="flex items-center gap-3">
-                  <input type="range" min={0.7} max={1.4} step={0.05} value={s.voice.rate} onChange={(e) => update({ voice: { rate: Number(e.target.value) } }, "Speed updated.")} className="w-40 accent-[var(--accent)]" aria-label="Speaking speed" />
-                  <span className="w-10 text-[12.5px] text-muted tabular-nums">{s.voice.rate.toFixed(2)}×</span>
-                </div>
+                <RateSlider value={s.voice.rate} onCommit={(rate) => update({ voice: { rate } }, "Speed updated.")} />
               }
             />
           </div>

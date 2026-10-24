@@ -241,6 +241,10 @@ export interface AppNotification {
   severity: "info" | "attention" | "urgent";
   status: "open" | "resolved";
   resolvedAt?: ISODateTime;
+  /**
+   * links[0] is the notification's subject: completing or reviewing that record
+   * resolves the notification. Later links are related context only.
+   */
   links: EntityRef[];
   actions: NotificationAction[];
 }

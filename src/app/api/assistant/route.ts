@@ -3,6 +3,7 @@ import { CommandError, executeCommand } from "@/core/commands";
 import { scopeState } from "@/core/privacy";
 import type { AlfredState } from "@/core/types";
 import { pickProvider } from "@/server/assistant";
+import { rejectUnsafeRequest } from "@/server/request-guard";
 import { mutateState } from "@/server/store";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,8 @@ export const dynamic = "force-dynamic";
  * to confirm in the chat.
  */
 export async function POST(request: Request) {
+  const refused = rejectUnsafeRequest(request, { json: true });
+  if (refused) return refused;
   let body: AssistantRequest;
   try {
     body = await request.json();

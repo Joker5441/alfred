@@ -131,6 +131,14 @@ export function seedProjects(c: SeedContext): Project[] {
       professional: false,
       builtIn: true,
       createdAt: c.at(-80, "09:00"),
+      details: {
+        keyFacts: [
+          { label: "Agreed price", value: "£465,000" },
+          { label: "Buyers", value: "James & Nadia Holloway (fictional)" },
+          { label: "Asking price", value: "£475,000" },
+          { label: "Tenure", value: "Leasehold" },
+        ],
+      },
     },
     {
       id: "personal",
@@ -178,7 +186,7 @@ export function seedContacts(): Contact[] {
     { id: "c-ethan", name: "Ethan & Sofia Marsh", role: "Engagement shoot clients", organisation: "Client", email: "ethan.marsh@example.com", projectIds: ["lvd"], kind: "client" },
     { id: "c-rebecca", name: "Rebecca Lowe", role: "Family session client", organisation: "Client", email: "rebecca.lowe@example.com", projectIds: ["lvd"], kind: "client" },
     // Airbnb (fictional)
-    { id: "c-maria", name: "Maria Lopes", role: "Cleaner", organisation: "BrightNest Cleaning (fictional)", phone: "07700 900412", projectIds: ["airbnb"], kind: "supplier" },
+    { id: "c-maria", name: "Maria Lopes", role: "Cleaner", organisation: "BrightNest Cleaning (fictional)", phone: "07700 900412", projectIds: ["airbnb"], kind: "supplier", notes: "Usual turnover window 11:30–14:00." },
     { id: "c-dev", name: "Dev Sharma", role: "Handyman", organisation: "FixRight Handyman (fictional)", phone: "07700 900738", projectIds: ["airbnb"], kind: "supplier" },
     { id: "c-elena", name: "Elena & Marco Rossi", role: "Current guests", organisation: "Airbnb guest (demo)", projectIds: ["airbnb"], kind: "guest" },
     { id: "c-lukas", name: "Lukas Becker", role: "Next guest", organisation: "Airbnb guest (demo)", projectIds: ["airbnb"], kind: "guest" },

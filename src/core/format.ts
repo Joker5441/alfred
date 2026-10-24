@@ -31,6 +31,12 @@ export function fmtDay(value: ISODate | ISODateTime, now: Date): string {
   return fmtDate(value);
 }
 
+/** For mid-sentence use: "today", "tomorrow", "yesterday", but "Friday" and "Mon 26 Oct" keep their capitals. */
+export function fmtDayLower(value: ISODate | ISODateTime, now: Date): string {
+  const label = fmtDay(value, now);
+  return label === "Today" || label === "Tomorrow" || label === "Yesterday" ? label.toLowerCase() : label;
+}
+
 /** Lower-case variant for use mid-sentence: "today", "tomorrow", "on Thursday", "on Mon 26 Oct". */
 export function fmtDayInSentence(value: ISODate | ISODateTime, now: Date): string {
   const label = fmtDay(value, now);

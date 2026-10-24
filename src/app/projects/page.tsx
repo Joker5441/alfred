@@ -7,7 +7,7 @@ import { ProjectIcon } from "@/components/shared/project-bits";
 import { Button } from "@/components/ui/button";
 import { Badge, Progress } from "@/components/ui/primitives";
 import { colorTokens } from "@/config/colors";
-import { fmtDay } from "@/core/format";
+import { fmtDayLower } from "@/core/format";
 import { isProjectIncluded } from "@/core/privacy";
 import { projectStats } from "@/core/queries";
 import { cn } from "@/lib/utils";
@@ -58,7 +58,7 @@ export default function ProjectsPage() {
                   <div className="mt-3 flex items-center justify-between text-[12px] text-muted">
                     <span>
                       {s.open} open{s.overdue ? ` · ${s.overdue} overdue` : ""}
-                      {s.nextEvent ? ` · next ${fmtDay(s.nextEvent.start, now).toLowerCase()}` : ""}
+                      {s.nextEvent ? ` · next ${fmtDayLower(s.nextEvent.start, now)}` : ""}
                     </span>
                     <ArrowRight className="size-4 transition group-hover:translate-x-0.5 group-hover:text-fg" />
                   </div>

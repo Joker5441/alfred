@@ -15,7 +15,7 @@ import { Dialog, DialogContent } from "@/components/ui/overlays";
 import { Badge, Card, CardHeader, EmptyState, Input, Label, Progress, Textarea } from "@/components/ui/primitives";
 import { colorTokens } from "@/config/colors";
 import { addDaysISO, toISODate } from "@/core/dates";
-import { fmtDate, fmtDay, fmtRelative, fmtTime } from "@/core/format";
+import { fmtDate, fmtDay, fmtDayLower, fmtRelative, fmtTime } from "@/core/format";
 import { calendarItems, projectStats, sortTasksSmart } from "@/core/queries";
 import type { DocumentStatus, MilestoneStatus, Project, ProjectDocument, Risk } from "@/core/types";
 import { cn } from "@/lib/utils";
@@ -228,7 +228,7 @@ export function DocumentsSection({ project, title = "Documents", filter }: { pro
               </p>
               <p className="truncate text-[12px] text-muted">
                 {d.owner ? `${d.owner} · ` : ""}updated {fmtRelative(d.updatedAt, now)}
-                {d.dueDate ? ` · due ${fmtDay(d.dueDate, now).toLowerCase()}` : ""}
+                {d.dueDate ? ` · due ${fmtDayLower(d.dueDate, now)}` : ""}
               </p>
               {d.note && <p className="mt-0.5 text-[12px] text-fg-2">{d.note}</p>}
             </div>

@@ -6,14 +6,9 @@
 import { addDaysISO, dayOfWeek, startOfWeekISO, thisWeekendSaturday, toISODate } from "../../dates";
 import type { AlfredState, Contact, ISODate, Project, Task } from "../../types";
 
-export function normalise(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[’‘]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/\balfred\b[,!.]?/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+/** Escapes text so it can be used literally inside a RegExp. */
+export function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /* ------------------------------------------------------------------ */
@@ -75,7 +70,7 @@ export function matchContact(norm: string, state: AlfredState): Contact | undefi
   if (specific) return specific;
   for (const c of state.contacts) {
     const first = c.name.split(/[\s&]/)[0].toLowerCase();
-    if (first.length > 2 && new RegExp(`\\b${first}\\b`).test(norm)) return c;
+    if (first.length > 2 && new RegExp(`\\b${escapeRegExp(first)}\\b`).test(norm)) return c;
   }
   return undefined;
 }

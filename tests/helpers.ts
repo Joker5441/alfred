@@ -9,6 +9,7 @@ import { buildSeedState } from "@/mock-data";
 /** A Monday morning and a Saturday morning, so weekday/weekend scenarios are both covered. */
 export const MONDAY = new Date(2026, 9, 26, 8, 30);
 export const SATURDAY = new Date(2026, 9, 24, 8, 30);
+export const SUNDAY = new Date(2026, 9, 25, 9, 0);
 
 export function harness(now = MONDAY) {
   let state: AlfredState = buildSeedState(now);
