@@ -4,7 +4,7 @@ import { CommandError, executeCommand } from "@/core/commands";
 import { findEntity } from "@/core/queries";
 import { scopeState } from "@/core/privacy";
 import { buildSeedState } from "@/mock-data";
-import { rollForward } from "@/server/store";
+import { rollForward, withDefaultSettings } from "@/server/store";
 import { harness, MONDAY } from "./helpers";
 
 describe("seed data", () => {
@@ -114,12 +114,30 @@ describe("review fixes", () => {
   });
 });
 
+describe("layouts", () => {
+  it("gives older data files the new layout setting without touching other settings", () => {
+    const old = buildSeedState(MONDAY);
+    old.settings.theme = "light";
+    delete (old.settings as Partial<typeof old.settings>).uiStyle;
+    const upgraded = withDefaultSettings(old);
+    expect(upgraded.settings.uiStyle).toBe("minimal");
+    expect(upgraded.settings.theme).toBe("light");
+    expect(withDefaultSettings(upgraded)).toBe(upgraded);
+  });
+
+  it("switches between minimal and classic", () => {
+    const h = harness();
+    h.exec({ type: "settings.update", patch: { uiStyle: "classic" } });
+    expect(h.state.settings.uiStyle).toBe("classic");
+  });
+});
+
 describe("rolling dates", () => {
   it("moves the whole scenario forward so it stays current", () => {
     const s = buildSeedState(MONDAY);
     const rolled = rollForward(s, 3, "2026-10-29");
-    const before = s.tasks.find((t) => t.id === "t-lvd-amelia")!.dueDate;
-    const after = rolled.tasks.find((t) => t.id === "t-lvd-amelia")!.dueDate;
+    const before = s.tasks.find((t) => t.id === "t-air-confirm")!.dueDate;
+    const after = rolled.tasks.find((t) => t.id === "t-air-confirm")!.dueDate;
     expect(before).toBe("2026-10-26");
     expect(after).toBe("2026-10-29");
     expect(rolled.meta.anchorDate).toBe("2026-10-29");

@@ -143,7 +143,7 @@ export function seedAirbnb(c: SeedContext): Partial<AlfredState> {
         notes: "Maria (BrightNest) offered 11:30–14:00. The next guest checks in at 15:00.",
         links: [ref("message", "msg-air-maria"), ref("booking", "bk-rossi"), ref("contact", "c-maria")],
       }),
-      task(c, "t-air-lukas", P, "Reply to Lukas about early check-in", "medium", c.d(0), { links: [ref("message", "msg-air-lukas"), ref("booking", "bk-becker")] }),
+      task(c, "t-air-lukas", P, "Reply to Lukas about early check-in", "medium", c.d(1), { notes: "He lands at 10:30, so reply first thing.", links: [ref("message", "msg-air-lukas"), ref("booking", "bk-becker")] }),
       task(c, "t-air-clean", P, "Turnover clean after the Rossis check out", "high", c.d(1), {
         dueTime: "11:30",
         tags: ["cleaning"],

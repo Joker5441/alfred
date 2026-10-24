@@ -13,6 +13,7 @@ import { buildBriefing } from "../../briefing";
 import { newId } from "../../commands";
 import type { Command } from "../../commands/schema";
 import { addDaysISO, dateOf, eachNight, toISODate } from "../../dates";
+import { spokenEvent } from "../../speech";
 import {
   capitalise,
   countOf,
@@ -83,7 +84,7 @@ export interface Intent {
   /** Example phrasings (used by the help text and tests). */
   examples: string[];
   match(ctx: IntentContext): boolean;
-  run(ctx: IntentContext): AssistantReply;
+  run(ctx: IntentContext): AssistantReply | Promise<AssistantReply>;
 }
 
 function reply(intent: string, text: string, extra: Partial<AssistantReply> = {}): AssistantReply {
@@ -127,6 +128,39 @@ function aboutOtherProject(c: IntentContext, projectId: string): boolean {
 
 const GUEST_CONTEXT = /\b(guests?|flat|airbnb|larkspur|stay\w*|booking)\b/;
 
+/**
+ * The spoken morning greeting, in the format Shalin's demo script asks for:
+ * "Good morning, Sir. Today your schedule includes … with two tasks due today.
+ *  London Visual Diary have gained 2 followers overnight. Would you like a rundown of the news?"
+ */
+function morningGreeting(c: IntentContext): string {
+  const s = S(c);
+  const now = c.deps.now;
+  const address = c.deps.fullState.settings.addressAs?.trim() || name(c);
+  const upcoming = itemsOnDay(s, c.today).filter((e) => isCommitment(e) && !e.derivedFrom && new Date(e.end) > now);
+  let evening = false;
+  const listed = upcoming.slice(0, 4).map((e) => {
+    const phrase = spokenEvent(e.title, e.start);
+    if (!phrase.endsWith(" this evening")) return phrase;
+    if (evening) return phrase.replace(/ this evening$/, "");
+    evening = true;
+    return phrase;
+  });
+  const others = upcoming.length - listed.length;
+  const schedule = listed.length
+    ? `Today your schedule includes ${joinList(listed)}${others > 0 ? `, plus ${countOf(others, "other appointment")}` : ""}`
+    : "Your schedule is clear for the rest of today";
+  const dueToday = openTasks(s).filter((t) => t.dueDate === c.today).length;
+  const parts = [`Good ${partOfDay(now)}, ${address}.`, `${schedule}, with ${countOf(dueToday, "task")} due today.`];
+  const m = s.metrics;
+  if (m.length >= 2) {
+    const gained = m[m.length - 1].followers - m[m.length - 2].followers;
+    parts.push(gained >= 0 ? `London Visual Diary have gained ${gained} follower${gained === 1 ? "" : "s"} overnight.` : `London Visual Diary lost ${-gained} followers overnight.`);
+  }
+  parts.push("Would you like a rundown of the news?");
+  return parts.join(" ");
+}
+
 function exclusionNote(ctx: IntentContext): string {
   const ex = excludedByPrivacy(ctx.deps.fullState);
   return ex.length ? ` (${joinList(ex.map((p) => p.shortName))} ${ex.length === 1 ? "is" : "are"} excluded in your privacy settings, so ${ex.length === 1 ? "it isn't" : "they aren't"} included.)` : "";
@@ -165,17 +199,10 @@ export const INTENTS: Intent[] = [
     id: "greeting",
     examples: ["Good morning, Alfred", "Hello"],
     match: (c) => /^(good (morning|afternoon|evening)|morning|afternoon|evening|hi|hello|hey|hiya)\b/.test(c.norm) && c.norm.split(" ").length <= 7,
-    run: (c) => {
-      const b = buildBriefing(S(c), c.deps.now, { userName: name(c) });
-      return reply(
-        "greeting",
-        `Good ${partOfDay(c.deps.now)}, ${name(c)}. ${b.headline} Would you like a quick rundown?`,
-        {
-          followUp: { yesPrompt: "Give me my briefing" },
-          suggestions: ["Yes, give me the rundown", "What should I focus on?", "What's on my schedule today?"],
-        },
-      );
-    },
+    run: (c) => reply("greeting", morningGreeting(c), {
+      followUp: { yesPrompt: "Read me the news" },
+      suggestions: ["Yes, read me the news", "Give me the full briefing", "What should I focus on?"],
+    }),
   },
   {
     id: "thanks",
@@ -948,26 +975,43 @@ export const INTENTS: Intent[] = [
   },
   {
     id: "news",
-    examples: ["Read me the news"],
+    examples: ["Read me the news", "What are today's headlines?"],
     match: (c) => /\bnews\b|headlines/.test(c.norm),
-    run: () =>
-      reply(
-        "news",
-        "I can't fetch live news yet: this demo isn't connected to any news source. That's exactly what a \"Morning News\" project could become: a short daily news podcast I prepare each morning. Would you like me to set it up?",
-        { followUp: { yesPrompt: "Create a project called Morning News. I want to build an automated daily news podcast." }, suggestions: ["Create a project called Morning News"] },
-      ),
+    run: async (c) => {
+      if (!c.deps.news) {
+        return reply("news", "I can't reach a news service from here right now, so I can't read you the headlines.", {
+          suggestions: ["Give me the full briefing", "What should I focus on?"],
+        });
+      }
+      try {
+        const feed = await c.deps.news();
+        const top = feed.items.slice(0, 5);
+        if (!top.length) throw new Error("No headlines");
+        const lead = ["First", "Next", "Then", "Also", "And finally"];
+        const text =
+          `Here are the latest headlines from ${feed.source}:\n\n` +
+          top.map((h) => `• **${h.title}**${h.summary ? ` ${h.summary}` : ""}`).join("\n");
+        const speech =
+          `Here's the latest from ${feed.source}. ` +
+          top.map((h, i) => `${lead[i] ?? "Also"}, ${h.title.replace(/[.!?]$/, "")}.${h.summary ? ` ${h.summary}` : ""}`).join(" ") +
+          " That's the news for now.";
+        return reply("news", text, { speech, suggestions: ["Give me the full briefing", "What should I focus on?"] });
+      } catch {
+        return reply("news", "I couldn't reach the news service just now. Please check the internet connection and try again.");
+      }
+    },
   },
 ];
 
 const FALLBACK_SUGGESTIONS = ["Good morning, Alfred", "What should I prioritise?", "When is the next Airbnb checkout?", "What's holding up the flat sale?"];
 
 /** Picks the first matching intent and runs it. Unsupported requests get an honest answer. */
-export function routeMessage(req: AssistantRequest, deps: AssistantDeps): AssistantReply {
+export async function routeMessage(req: AssistantRequest, deps: AssistantDeps): Promise<AssistantReply> {
   const text = req.message.trim();
   const ctx: IntentContext = { text, norm: normaliseForRouting(text), req, deps, today: toISODate(deps.now) };
   if (!ctx.norm) return reply("empty", "I'm listening. What can I do for you?", { suggestions: FALLBACK_SUGGESTIONS });
   const intent = INTENTS.find((i) => i.match(ctx));
-  if (intent) return intent.run(ctx);
+  if (intent) return await intent.run(ctx);
   return reply(
     "fallback",
     "I'm sorry, I can't help with that yet. In this demo I understand questions about your day, tasks, messages and projects, and I can carry out a few local actions. Here are some things to try:",

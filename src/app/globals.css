@@ -148,6 +148,10 @@
   from { transform: scale(1); opacity: 0.55; }
   to { transform: scale(1.9); opacity: 0; }
 }
+@keyframes voice-bar {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
 @keyframes typing {
   0%, 60%, 100% { opacity: 0.25; transform: translateY(0); }
   30% { opacity: 1; transform: translateY(-2px); }

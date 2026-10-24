@@ -73,6 +73,17 @@ export interface AssistantRequest {
   pending?: PendingFollowUp;
 }
 
+export interface Headline {
+  title: string;
+  summary: string;
+  link: string;
+}
+
+export interface NewsFeed {
+  source: string;
+  items: Headline[];
+}
+
 export interface AssistantDeps {
   /** Everything, including excluded projects (used only to explain exclusions). */
   fullState: AlfredState;
@@ -81,6 +92,8 @@ export interface AssistantDeps {
   now: Date;
   /** Runs a safe local command immediately and returns its result. */
   run: (command: Command) => CommandResult;
+  /** Live headlines (server only). Absent in tests and offline, so Alfred says news is unavailable. */
+  news?: () => Promise<NewsFeed>;
 }
 
 export interface AssistantProvider {

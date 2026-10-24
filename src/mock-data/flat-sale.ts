@@ -62,7 +62,7 @@ export function seedFlatSale(c: SeedContext): Partial<AlfredState> {
         notes: "Reference LPE1-20931. Requested 19 days ago; promised within 10 working days.",
         links: [ref("document", "doc-sale-lpe1"), ref("contact", "c-crestway"), ref("message", "msg-sale-crestway")],
       }),
-      task(c, "t-sale-survey", P, "Decide on the bathroom ventilation point from the survey", "high", c.d(0), { links: [ref("message", "msg-sale-hannah"), ref("milestone", "ms-sale-4")] }),
+      task(c, "t-sale-survey", P, "Decide on the bathroom ventilation point from the survey", "high", c.isWeekend ? c.d(0) : c.d(1), { links: [ref("message", "msg-sale-hannah"), ref("milestone", "ms-sale-4")] }),
       task(c, "t-sale-fensa", P, "Find the FENSA certificate for the 2019 windows", "high", c.d(1), { links: [ref("document", "doc-sale-fensa"), ref("message", "msg-sale-oliver")] }),
       task(c, "t-sale-replies", P, "Review and sign replies to enquiries (batch 2)", "medium", c.d(3), { links: [ref("milestone", "ms-sale-4")] }),
       task(c, "t-sale-removals", P, "Get two removals quotes for completion week", "low", c.d(20)),

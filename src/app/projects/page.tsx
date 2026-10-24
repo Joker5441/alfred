@@ -2,6 +2,7 @@
 
 import { ArrowRight, Lock, Plus } from "lucide-react";
 import Link from "next/link";
+import { MinimalProjects } from "@/components/minimal/projects";
 import { PageHeader } from "@/components/shared/page-header";
 import { ProjectIcon } from "@/components/shared/project-bits";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { useAlfred } from "@/store/alfred-store";
 
 export default function ProjectsPage() {
   const { state, now } = useAlfred();
+  if (state.settings.uiStyle === "minimal") return <MinimalProjects />;
   const active = state.projects.filter((p) => p.status === "active");
   return (
     <div className="mx-auto max-w-6xl">

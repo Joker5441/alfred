@@ -21,6 +21,13 @@ For the smoothest live demo, use a production build:
 npm run demo
 ```
 
+## Two layouts
+
+- **Minimal** (default): a big greeting with a voice orb in the middle, tasks and today's schedule on the left, London Visual Diary below, and a Projects button on the right that opens every project as a tile.
+- **Classic**: the full dashboard with a sidebar.
+
+Switch any time with the layout button in the top bar, or **Settings → Profile & appearance → Layout**. Both use the same data. (The classic version is also tagged in git as `v1.1-classic`.)
+
 ## Desktop app (macOS)
 
 ```bash
@@ -43,7 +50,7 @@ This puts an **Alfred** icon on your Desktop. Double-click it to start Alfred in
 | **Settings** | Theme, voice, privacy switches for professional work, integration cards, workspace management, demo-data reset |
 | **Handover guide** | These docs, readable inside the app |
 
-Voice input works in Chrome, Edge and Safari (it uses the browser's built-in speech recognition). Reading aloud works in most browsers.
+Voice input works in Chrome, Edge and Safari (it uses the browser's built-in speech recognition). Alfred reads replies aloud with the browser's voice by default, or with a **natural neural voice** if you add an ElevenLabs (or OpenAI) API key to `.env.local` (copy `.env.example`; see the handover guide). Say "Good morning, Alfred" for the scripted morning greeting; answering "yes" reads live BBC News headlines.
 
 ## Resetting the demo
 

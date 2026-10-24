@@ -60,7 +60,7 @@ Full details: `docs/ARCHITECTURE.md`.
 | Path | What's there |
 | --- | --- |
 | `src/app/` | Pages (routes) and API endpoints. Keep pages thin. |
-| `src/components/` | UI. `ui/` primitives, `shared/` reusable pieces, `dashboard/`, `alfred/` (chat), `workspaces/` (one folder per workspace type), `layout/` (sidebar, shell). |
+| `src/components/` | UI. `ui/` primitives, `shared/` reusable pieces, `dashboard/` (classic home), `minimal/` (minimal home, top bar, project tiles), `alfred/` (chat), `workspaces/` (one folder per workspace type), `layout/` (shell, sidebar, layout toggle). |
 | `src/core/` | Framework-free business logic: types, commands, queries, briefing, privacy, dates, assistant. No React here. |
 | `src/mock-data/` | The fictional scenario. Dates are relative to "today". |
 | `src/config/` | App name, colours, icons, project templates. |
@@ -98,6 +98,10 @@ Full details: `docs/ARCHITECTURE.md`.
 - **lucide-react 1.x** has no brand logos (no Instagram/GitHub icons).
 - **React hooks lint rules are strict** (no setState directly inside effects, no ref writes during render).
 - **Rolling dates:** with Settings → "Keep demo dates current" on, the scenario shifts forward each new day (`src/server/store.ts`). Turn it off once real data is used.
+- **Voice:** `useSpeechSynthesis()` (`src/hooks/use-speech.ts`) speaks through `/api/tts` (`src/server/tts.ts`: ElevenLabs or OpenAI, keys in `.env.local`, cached in `data/tts-cache`) and falls back to the browser voice. `src/core/speech.ts` makes text speakable ("09:30" → "half past nine"). Never put API keys in client code.
+- **Morning greeting & news:** `morningGreeting()` in `intents.ts` follows Shalin's script; "yes" reads headlines from `src/server/news.ts` (BBC RSS by default, `NEWS_RSS_URL` to change). The demo scenario is tuned so there are exactly two tasks due today and 2 new followers overnight.
+- **Two layouts:** `settings.uiStyle` is `"minimal"` (default: `src/components/minimal/`) or `"classic"` (sidebar + `src/components/dashboard/`). `AppShell`, the home page and `/projects` switch on it; every other page is shared. Shalin may want to delete one layout eventually. Ask before doing so. The classic UI is also tagged `v1.1-classic` in git.
+- **New settings:** add them to `Settings` and `DEFAULT_SETTINGS`; `withDefaultSettings()` (`src/server/store.ts`) fills them into older data files automatically.
 - **API safety:** every API route calls `rejectUnsafeRequest()` (`src/server/request-guard.ts`) so other websites can't drive Alfred. Keep that for any new route. The dev server still listens on the local network, so add sign-in before Alfred holds real data.
 - **Notifications:** a notification's first link is its subject. Only completing or reviewing that record resolves it; other links are context.
 - **Assistant actions:** intents that change data must ignore questions (`isQuestion()` in `intents.ts`). "Have I finished X?" answers, never ticks.

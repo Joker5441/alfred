@@ -71,6 +71,8 @@ Tip: Chrome or Edge give the best voice experience. Click the microphone and say
 | **Approvals** | Approve or reject actions Alfred prepared. Approving only changes the demo data. |
 | **Settings** | Switch professional work off and watch HMRC disappear from Alfred entirely. |
 
+Alfred has **two layouts**. *Minimal* (the default) is a big greeting and a voice circle you tap to talk to Alfred, with your tasks and today's schedule on the left and a Projects button on the right. *Classic* is the full dashboard with a sidebar. Switch with the layout button in the top bar or in **Settings**.
+
 To start fresh at any time: **Settings → Demo data → Reset**.
 
 ---
@@ -153,7 +155,26 @@ Prompt to start: *"I want to connect my Google Calendar read-only. Explain the s
 
 ---
 
-## 8. Giving Alfred a real AI brain
+## 8. Giving Alfred a natural voice
+
+Out of the box Alfred speaks with your browser's built-in voice (free, a little robotic). For a natural, human-sounding British voice:
+
+1. Sign up at [elevenlabs.io](https://elevenlabs.io) (a paid plan from about $5/month is plenty) and create an **API key** in your profile settings.
+2. In the Alfred folder, copy `.env.example` to a new file called `.env.local` and paste your key after `ELEVENLABS_API_KEY=`.
+3. Quit and reopen Alfred (or restart `npm run dev`).
+4. In **Settings → Alfred & voice**, check that *Voice engine* says "Natural" and press the ▶ button to hear it.
+
+The default voice is **George** (warm, mature, British). To try **Daniel** (deeper, more formal), set `ELEVENLABS_VOICE_ID=onwK4e9ZLuTAKqWW03F9`. OpenAI voices work too: fill in `OPENAI_API_KEY` instead. Your key stays on your computer's server side and is never sent to the browser. Phrases Alfred has said before are cached in `data/tts-cache`, so repeats cost nothing. If the internet drops, Alfred falls back to the browser voice automatically.
+
+## 9. The morning greeting and the news
+
+Say **"Good morning, Alfred"** and Alfred replies in this format, using your real (demo) data:
+
+> "Good morning, Sir. Today your schedule includes … with two tasks due today. London Visual Diary have gained 2 followers overnight. Would you like a rundown of the news?"
+
+Say **"Yes"** and Alfred reads the latest headlines from **BBC News** (a free public feed, no account needed). To change how Alfred addresses you, go to **Settings → Alfred & voice → How Alfred addresses you**. To use a different news source, set `NEWS_RSS_URL` in `.env.local`. To change the wording, ask Claude Code: *"Change Alfred's morning greeting in src/core/assistant/mock/intents.ts so it also mentions…"*
+
+## 10. Giving Alfred a real AI brain
 
 Today Alfred's answers come from rules. To make it truly conversational, Claude Code can connect it to the **Claude API**:
 
@@ -165,7 +186,7 @@ Alfred has been designed for this: its data questions and actions are already se
 
 ---
 
-## 9. Words you'll hear
+## 11. Words you'll hear
 
 | Word | Meaning |
 | --- | --- |
@@ -183,7 +204,7 @@ Alfred has been designed for this: its data questions and actions are already se
 
 ---
 
-## 10. If something goes wrong
+## 12. If something goes wrong
 
 1. Read the error in the terminal and paste it to Claude: *"I got this error, please fix it:"*
 2. Stop and restart Alfred (Ctrl + C, then `npm run dev`).

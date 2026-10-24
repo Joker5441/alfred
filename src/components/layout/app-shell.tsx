@@ -16,9 +16,11 @@ import { cn, readLocal, writeLocal } from "@/lib/utils";
 import { useAlfred } from "@/store/alfred-store";
 import { useChat } from "@/store/chat-store";
 import { useUi } from "@/store/ui-store";
+import { MinimalTopbar } from "@/components/minimal/topbar";
+import { LayoutToggle } from "./layout-toggle";
 import { SidebarContent } from "./sidebar";
 
-function ChatPanel() {
+export function ChatPanel() {
   const { open, setOpen, clear, messages } = useChat();
   const router = useRouter();
   const pathname = usePathname();
@@ -63,7 +65,7 @@ function ChatPanel() {
   );
 }
 
-function CommandPalette() {
+export function CommandPalette() {
   const { paletteOpen, setPaletteOpen, openNewTask } = useUi();
   const { state, dispatch } = useAlfred();
   const { send, setOpen } = useChat();
@@ -193,6 +195,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         <Kbd>⌘K</Kbd>
       </button>
       <div className="ml-auto flex items-center gap-1.5">
+        <LayoutToggle />
         <Tooltip content={dark ? "Light mode" : "Dark mode"}>
           <Button variant="ghost" size="icon-sm" onClick={() => dispatch({ type: "settings.update", patch: { theme: dark ? "light" : "dark" } }, { toast: false })} aria-label="Toggle theme">
             {dark ? <Sun /> : <Moon />}
@@ -211,6 +214,8 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const { state } = useAlfred();
+  const minimal = state.settings.uiStyle === "minimal";
   const [collapsed, setCollapsed] = React.useState(false);
   const { mobileNavOpen, setMobileNavOpen, setPaletteOpen } = useUi();
   const { open, setOpen } = useChat();
@@ -245,6 +250,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const floatingAlfred = !open && pathname !== "/assistant" && !(minimal && pathname === "/") && (
+    <button
+      onClick={() => setOpen(true)}
+      className="fixed right-5 bottom-5 z-30 flex size-14 items-center justify-center rounded-full border border-line bg-surface shadow-float transition hover:scale-105 sm:hidden"
+      aria-label="Ask Alfred"
+    >
+      <AlfredOrb size={36} />
+    </button>
+  );
+
+  if (minimal) {
+    return (
+      <div className="min-h-dvh">
+        <div className={cn("flex min-h-dvh flex-col transition-[padding] duration-300", open && "xl:pr-[420px]")}>
+          <MinimalTopbar />
+          <main id="main" className="w-full flex-1 px-5 pt-2 pb-12 sm:px-8">
+            {children}
+          </main>
+        </div>
+        <ChatPanel />
+        {floatingAlfred}
+        <CommandPalette />
+        <AppDialogs />
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-dvh">
       <aside className={cn("sticky top-0 hidden h-dvh shrink-0 border-r border-line bg-surface/40 transition-[width] duration-200 lg:block", collapsed ? "w-[68px]" : "w-[248px]")}>
@@ -262,15 +294,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       <ChatPanel />
-      {!open && pathname !== "/assistant" && (
-        <button
-          onClick={() => setOpen(true)}
-          className="fixed right-5 bottom-5 z-30 flex size-14 items-center justify-center rounded-full border border-line bg-surface shadow-float transition hover:scale-105 sm:hidden"
-          aria-label="Ask Alfred"
-        >
-          <AlfredOrb size={36} />
-        </button>
-      )}
+      {floatingAlfred}
       <CommandPalette />
       <AppDialogs />
     </div>

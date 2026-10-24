@@ -33,7 +33,7 @@ export function seedLvd(c: SeedContext): Fragment {
     posts: [
       { id: "post-bridge", projectId: P, title: "Golden hour on the Millennium Bridge", caption: "Ten minutes of perfect light, a thousand strangers, one city. #londonvisualdiary", format: "Reel", status: "published", scheduledFor: c.at(-6, "18:30"), location: "Millennium Bridge", hashtags: ["londonvisualdiary", "goldenhour", "londonlife"], palette: ["#f59e0b", "#7c3aed"], performance: { likes: 1842, comments: 64, saves: 210, reach: 21400 } },
       { id: "post-bricklane", projectId: P, title: "Faces of Brick Lane, part 3", caption: "Part three of the Brick Lane series: the market traders who make Sunday mornings. Swipe for their stories.", format: "Carousel", status: "published", scheduledFor: c.at(-2, "12:00"), location: "Brick Lane", hashtags: ["streetportrait", "bricklane", "londonvisualdiary"], palette: ["#ef4444", "#f59e0b"], performance: { likes: 968, comments: 41, saves: 133, reach: 9800 } },
-      { id: "post-florist", projectId: P, title: "Portrait of the week: the florist of Columbia Road", caption: "Thirty-one years on the same corner. 'The flowers change, the people don't,' she told me. Portrait of the week.", format: "Photo", status: "draft", scheduledFor: c.at(0, "19:00"), location: "Columbia Road", hashtags: ["portraitoftheweek", "columbiaroad", "londonvisualdiary"], palette: ["#ec4899", "#22c55e"] },
+      { id: "post-florist", projectId: P, title: "Portrait of the week: the florist of Columbia Road", caption: "Thirty-one years on the same corner. 'The flowers change, the people don't,' she told me. Portrait of the week.", format: "Photo", status: "draft", scheduledFor: c.at(1, "19:00"), location: "Columbia Road", hashtags: ["portraitoftheweek", "columbiaroad", "londonvisualdiary"], palette: ["#ec4899", "#22c55e"] },
       { id: "post-rain", projectId: P, title: "Behind the scenes: shooting in the rain", caption: "Rain is the best reflector London has. A behind-the-scenes look at last week's shoot.", format: "Reel", status: "draft", scheduledFor: c.at(2, "18:00"), hashtags: ["behindthescenes", "londonrain"], palette: ["#0ea5e9", "#1e293b"] },
       { id: "post-kwame", projectId: P, title: "Client spotlight: Kwame's street portrait walk", caption: "Ninety minutes, four neighbourhoods, one very patient client. (Shared with Kwame's permission.)", format: "Carousel", status: "scheduled", scheduledFor: c.at(3, "12:30"), location: "Shoreditch", hashtags: ["clientspotlight", "streetportrait"], palette: ["#a855f7", "#f97316"] },
       { id: "post-fog", projectId: P, title: "London in fog: a new series", caption: "", format: "Photo", status: "idea", scheduledFor: c.at(6, "08:00"), hashtags: ["londonfog"], palette: ["#94a3b8", "#334155"] },
@@ -72,8 +72,8 @@ export function seedLvd(c: SeedContext): Fragment {
       },
     ],
     tasks: [
-      task(c, "t-lvd-amelia", P, "Reply to Amelia Clarke's personal-branding enquiry", "high", c.d(0), { links: [ref("enquiry", "enq-amelia"), ref("message", "msg-lvd-amelia")] }),
-      task(c, "t-lvd-caption", P, "Finalise the caption for 'Portrait of the week'", "medium", c.d(0), { links: [ref("post", "post-florist")] }),
+      task(c, "t-lvd-amelia", P, "Reply to Amelia Clarke's personal-branding enquiry", "high", c.d(1), { links: [ref("enquiry", "enq-amelia"), ref("message", "msg-lvd-amelia")] }),
+      task(c, "t-lvd-caption", P, "Finalise the caption for 'Portrait of the week'", "medium", c.d(1), { links: [ref("post", "post-florist")] }),
       task(c, "t-lvd-jonah", P, "Send couples-session availability to Jonah & Mei", "medium", c.d(1), { links: [ref("enquiry", "enq-jonah"), ref("message", "msg-lvd-jonah")] }),
       task(c, "t-lvd-kwame", P, "Deliver Kwame's edited gallery (38 selects)", "high", c.d(2), { status: "in_progress", links: [ref("enquiry", "enq-kwame")] }),
       task(c, "t-lvd-review", P, "Ask Rebecca Lowe for a Google review", "low", c.d(3), { links: [ref("enquiry", "enq-rebecca")] }),
@@ -182,7 +182,8 @@ function buildMetrics(c: SeedContext, enquiries: Enquiry[]): DailyMetric[] {
     const viral = i <= 6 && i >= 3 ? 1 : 0; // the Millennium Bridge reel, six days ago
     const weekday = dayOfWeek(date);
     const weekendBoost = weekday === 0 || weekday === 6 ? 1.15 : 1;
-    const growth = 7 + c.rand() * 12 + viral * (40 + c.rand() * 30);
+    // A quiet night: the demo greeting reports "2 followers overnight".
+    const growth = i === 0 ? 2 : 7 + c.rand() * 12 + viral * (40 + c.rand() * 30);
     followers += Math.round(growth);
     const reach = Math.round((5200 + c.rand() * 3800) * weekendBoost + viral * 9000);
     metrics.push({

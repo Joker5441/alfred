@@ -19,7 +19,8 @@ Alfred v1.0 is a **demonstration**. This page draws a clear line between what ge
 | Persistence | All changes saved to `data/alfred-db.json` and survive refreshes and restarts |
 | Rolling dates & reset | Scenario stays current each day; one-click reset |
 | Demo assistant | ~30 supported request types answered from the data; safe actions executed; risky actions need confirmation; honest fallback |
-| Voice | Browser speech-to-text (Chrome/Edge/Safari) and text-to-speech (British voice preferred) |
+| Voice | Browser speech-to-text (Chrome/Edge/Safari); natural neural voice via ElevenLabs/OpenAI when an API key is added (otherwise the best British browser voice) |
+| Morning greeting & news | "Good morning, Alfred" gives the scripted greeting from live demo data; "yes" reads real BBC News headlines (public RSS feed, the only live data source) |
 | Themes & layout | Dark (default) and light; responsive down to phone width; collapsible sidebar; ⌘K command palette; ⌘J assistant |
 | Tests | 43 automated tests for commands, assistant behaviour and API safety |
 | Desktop app (macOS) | `npm run desktop-app` creates Alfred.app: double-click to start in its own window, quit from the Dock to stop |

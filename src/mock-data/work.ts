@@ -172,7 +172,7 @@ export function seedNuclear(c: SeedContext): Fragment {
       { id: "ms-nuc-6", projectId: P, title: "Implementation roadmap sign-off", dueDate: c.d(65), status: "upcoming", order: 6 },
     ],
     events: [
-      event("ev-nuc-review", P, "Procure-to-pay process review", "meeting", c.wat(0, "11:00"), c.wat(0, "12:00"), {
+      event("ev-nuc-review", P, "Procure-to-pay process review", "meeting", c.wat(1, "11:00"), c.wat(1, "12:00"), {
         location: "Meeting room 2B / Teams (demo)",
         description: "Review the consolidated pain points with Procurement and Finance, and agree the top three to quantify.",
         attendeeIds: ["c-marcus", "c-aisha", "c-helen"],
@@ -183,9 +183,9 @@ export function seedNuclear(c: SeedContext): Fragment {
       event("ev-nuc-steering", P, "Steering call", "call", c.wat(-2, "15:00"), c.wat(-2, "15:30"), { attendeeIds: ["c-helen"] }),
     ],
     tasks: [
-      task(c, "t-nuc-agenda", P, "Prepare the agenda for the process review", "high", c.wd(0), { links: [ref("event", "ev-nuc-review")], tags: ["meeting-prep"] }),
+      task(c, "t-nuc-agenda", P, "Prepare the agenda for the process review", "high", c.wd(1), { links: [ref("event", "ev-nuc-review")], tags: ["meeting-prep"] }),
       task(c, "t-nuc-painlog", P, "Consolidate workshop outputs into the pain-point log", "high", c.wd(1), { status: "in_progress", links: [ref("document", "doc-nuc-painlog")] }),
-      task(c, "t-nuc-finance", P, "Send follow-up questions to the Finance team", "medium", c.wd(0), { links: [ref("contact", "c-aisha")] }),
+      task(c, "t-nuc-finance", P, "Send follow-up questions to the Finance team", "medium", c.wd(1), { links: [ref("contact", "c-aisha")] }),
       task(c, "t-nuc-matrix", P, "Reconcile the two versions of the approval matrix", "high", c.wd(2), { links: [ref("risk", "rk-nuc-4"), ref("message", "msg-nuc-marcus")] }),
       task(c, "t-nuc-status", P, "Submit the weekly status report to the PMO", "medium", c.wd(2), { links: [ref("message", "msg-nuc-claire")] }),
       task(c, "t-nuc-raci", P, "Draft a RACI for supplier onboarding", "medium", c.wd(4)),

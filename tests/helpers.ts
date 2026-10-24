@@ -1,5 +1,5 @@
 import { mockProvider } from "@/core/assistant/mock";
-import type { PendingFollowUp } from "@/core/assistant/types";
+import type { AssistantDeps, PendingFollowUp } from "@/core/assistant/types";
 import { executeCommand } from "@/core/commands";
 import type { Command } from "@/core/commands/schema";
 import { scopeState } from "@/core/privacy";
@@ -25,13 +25,14 @@ export function harness(now = MONDAY) {
       state = out.state;
       return out.result;
     },
-    async ask(message: string, pending?: PendingFollowUp) {
+    async ask(message: string, pending?: PendingFollowUp, extra: Pick<AssistantDeps, "news"> = {}) {
       return mockProvider.respond(
         { message, history: [], pending },
         {
           fullState: state,
           scoped: scopeState(state),
           now,
+          ...extra,
           run: (command) => {
             const out = executeCommand(state, command, { now, actor: "alfred" });
             state = out.state;

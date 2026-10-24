@@ -4,16 +4,34 @@ import { toISODate } from "@/core/dates";
 import { harness, MONDAY, SATURDAY, SUNDAY } from "./helpers";
 
 describe("Alfred demo assistant: answers come from the data", () => {
-  it("greets and offers a rundown, then gives the briefing on 'yes'", async () => {
+  it("greets in the scripted format and offers the news", async () => {
     const h = harness();
     const hello = await h.ask("Good morning, Alfred.");
     expect(hello.intent).toBe("greeting");
-    expect(hello.text).toContain("Good morning, Shalin");
-    expect(hello.text).toMatch(/four meetings today/);
-    expect(hello.followUp).toBeDefined();
-    const yes = await h.ask("Yes", hello.followUp);
-    expect(yes.intent).toBe("briefing");
-    expect(yes.text).toContain("Prepare slides for the requirements review");
+    expect(hello.text).toBe(
+      "Good morning, Sir. Today your schedule includes the HMRC daily stand-up at half past nine, the requirements review with Operations at two o'clock, " +
+        "the call with Hannah Reid at half past five this evening and dinner with Ravi and Jess at half past seven, with two tasks due today. " +
+        "London Visual Diary have gained 2 followers overnight. Would you like a rundown of the news?",
+    );
+    const news = { source: "Test News", items: [{ title: "Bridge reopens", summary: "Traffic flows again.", link: "https://example.com/a" }] };
+    const yes = await h.ask("Yes", hello.followUp, { news: async () => news });
+    expect(yes.intent).toBe("news");
+    expect(yes.text).toContain("Bridge reopens");
+    expect(yes.speech).toContain("Here's the latest from Test News");
+  });
+
+  it("uses the weekend schedule and the chosen form of address", async () => {
+    const h = harness(SATURDAY);
+    h.exec({ type: "settings.update", patch: { addressAs: "Shalin" } });
+    const hello = await h.ask("Good morning, Alfred");
+    expect(hello.text).toMatch(/^Good morning, Shalin\. Today your schedule includes the portrait session with Amara Okafor at ten o'clock/);
+    expect(hello.text).toContain("with two tasks due today");
+  });
+
+  it("is honest when the news can't be fetched", async () => {
+    const h = harness();
+    const offline = await h.ask("Read me the news", undefined, { news: async () => Promise.reject(new Error("offline")) });
+    expect(offline.text).toMatch(/couldn't reach the news service/);
   });
 
   it("lists today's schedule", async () => {

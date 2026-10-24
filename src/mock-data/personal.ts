@@ -87,7 +87,7 @@ export function seedApprovals(c: SeedContext): Pick<AlfredState, "approvals"> {
         projectId: "lvd",
         kind: "publish_post",
         title: "Schedule Instagram post: Portrait of the week",
-        summary: "Schedules 'The florist of Columbia Road' for 19:00 tonight. Simulated: nothing is posted to Instagram.",
+        summary: "Schedules 'The florist of Columbia Road' for tomorrow at 19:00. Simulated: nothing is posted to Instagram.",
         details: ["Format: single photo", "Caption is ready in the content planner"],
         command: { type: "post.setStatus", postId: "post-florist", status: "scheduled" },
         status: "pending",

@@ -120,6 +120,15 @@ To move to a database (SQLite, Postgres…), keep `loadState`, `mutateState` and
 - The root layout (`src/app/layout.tsx`) awaits `connection()` and loads the state on every request, so the first paint already has data.
 - **Cache Components is intentionally disabled** (simple, dynamic, single-user). Next.js 17 is expected to enable it by default; migrating will mean wrapping the data load in `<Suspense>`.
 
+## Layouts
+
+Alfred has two interchangeable layouts chosen by `settings.uiStyle`:
+
+- **Minimal** (`src/components/minimal/`): a top bar without a sidebar; the home page is a greeting, a voice orb (tap to talk, replies and confirmations appear underneath), tasks and today on the left, London Visual Diary below, and a Projects button that opens a tile grid.
+- **Classic** (`src/components/layout/sidebar.tsx`, `src/components/dashboard/`): the full dashboard with a collapsible sidebar.
+
+`AppShell` picks the frame; the home page and `/projects` pick their content. Everything else (workspaces, tasks, calendar, inbox, approvals, settings, the Alfred panel) is shared, so a change there appears in both.
+
 ## Design system
 
 - Tokens in `src/app/globals.css` (dark default, light alternative): surfaces, lines, text levels, an accent, project colours (`--p-*`) and status colours (`--status-*`).

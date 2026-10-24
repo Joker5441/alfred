@@ -7,16 +7,18 @@ A 15–20 minute walkthrough in seven scenes. Every prompt below is tested and a
 1. Double-click **Alfred** on the Desktop (it opens in its own Chrome window). Alternatively run `npm run demo` in the Alfred folder and open **http://localhost:3000** in **Chrome** (best voice support).
 2. **Reset the demo data** so the scenario is fresh and dated today: **Settings → Demo data → Reset** (or `npm run reset-data` before starting). This also removes anything created during rehearsals, such as Morning News.
 3. Clear old chat: open Alfred (⌘J) → bin icon.
-4. Test the microphone once (Chrome will ask for permission) and turn the volume up.
+4. Test the microphone once (Chrome will ask for permission) and turn the volume up. If you've added an ElevenLabs key, check Settings → *Voice engine* says "Natural".
 5. Optional: Settings → *Read replies aloud* on, so every answer is spoken.
 
 > The scenario adapts to the day. **Weekdays** have HMRC and UK Nuclear Agency meetings; **weekends** have a portrait shoot instead, with work meetings on Monday. Both tell a coherent story.
+
+> **Layouts:** Alfred opens in the **minimal** layout. Tap the big circle and speak, or use "or type instead". To show the fuller dashboard, click the layout button in the top bar (or Settings → Layout). The prompts below work the same in both; in minimal, workspaces are reached via **Projects** (right) and other pages via the menu (☰).
 
 ## Scene 1: Morning briefing
 
 1. Show the home screen: greeting, headline numbers, London Visual Diary banner, briefing, today's calendar, to-dos, *Needs your attention*.
 2. Press **Read briefing aloud**.
-3. Click the microphone in the Ask-Alfred bar and say **"Good morning, Alfred."** Then **"Yes"** for the rundown.
+3. Tap the big circle (or the microphone in the classic layout) and say **"Good morning, Alfred."** Alfred replies: *"Good morning, Sir. Today your schedule includes … with two tasks due today. London Visual Diary have gained 2 followers overnight. Would you like a rundown of the news?"* Say **"Yes"** and Alfred reads the latest BBC News headlines (needs internet). For the full briefing, say **"Give me the full briefing"**.
 4. Ask: **"What should I prioritise?"** and **"What did I miss yesterday?"**
 
 ## Scene 2: Professional work

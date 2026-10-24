@@ -3,6 +3,7 @@ import { CommandError, executeCommand } from "@/core/commands";
 import { scopeState } from "@/core/privacy";
 import type { AlfredState } from "@/core/types";
 import { pickProvider } from "@/server/assistant";
+import { fetchHeadlines } from "@/server/news";
 import { rejectUnsafeRequest } from "@/server/request-guard";
 import { mutateState } from "@/server/store";
 
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
           fullState: initial,
           scoped: scopeState(initial),
           now,
+          news: fetchHeadlines,
           run: (command) => {
             const result = executeCommand(working, command, { now, actor: "alfred" });
             working = result.state;

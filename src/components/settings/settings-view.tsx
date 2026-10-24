@@ -121,6 +121,7 @@ export function SettingsView({ claudeReady, dataFile }: { claudeReady: boolean; 
   const speech = useSpeechSynthesis();
   const [confirmReset, setConfirmReset] = React.useState(false);
   const [name, setName] = React.useState(s.userName);
+  const [address, setAddress] = React.useState(s.addressAs);
   const update = (patch: CommandOf<"settings.update">["patch"], message?: string) => dispatch({ type: "settings.update", patch }, { message: message ?? "Settings saved." });
   const englishVoices = speech.voices.filter((v) => v.lang.startsWith("en"));
   const activeVoice = pickVoice(speech.voices, s.voice.voiceName);
@@ -166,6 +167,23 @@ export function SettingsView({ claudeReady, dataFile }: { claudeReady: boolean; 
               }
             />
             <Row
+              title="Layout"
+              description="Minimal: greeting, voice orb and project tiles. Classic: the full dashboard with a sidebar."
+              control={
+                <div className="inline-flex rounded-xl border border-line bg-surface-2/60 p-1">
+                  {(["minimal", "classic"] as const).map((u) => (
+                    <button
+                      key={u}
+                      onClick={() => update({ uiStyle: u }, u === "minimal" ? "Minimal layout." : "Classic layout.")}
+                      className={cn("inline-flex h-7 items-center rounded-lg px-3 text-[13px] capitalize transition", s.uiStyle === u ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg")}
+                    >
+                      {u}
+                    </button>
+                  ))}
+                </div>
+              }
+            />
+            <Row
               title="Theme"
               description="Dark is the default."
               control={
@@ -204,10 +222,55 @@ export function SettingsView({ claudeReady, dataFile }: { claudeReady: boolean; 
                 </Select>
               }
             />
+            <Row
+              title="How Alfred addresses you"
+              description={`Used when Alfred speaks, e.g. "Good morning, ${s.addressAs}."`}
+              control={
+                <form
+                  className="flex gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (address.trim()) void update({ addressAs: address.trim() });
+                  }}
+                >
+                  <Input value={address} onChange={(e) => setAddress(e.target.value)} className="w-36" aria-label="How Alfred addresses you" />
+                  <Button type="submit" size="md" variant="secondary" disabled={address.trim() === s.addressAs}>
+                    Save
+                  </Button>
+                </form>
+              }
+            />
+            <Row
+              title="Voice engine"
+              description={
+                speech.natural.available
+                  ? `Natural voice: ${speech.natural.voice} (${speech.natural.provider}). Falls back to the browser voice if offline.`
+                  : "Natural voice isn't set up yet. Add an ElevenLabs or OpenAI API key to .env.local (see the handover guide). Using the free browser voice."
+              }
+              control={
+                <div className="inline-flex rounded-xl border border-line bg-surface-2/60 p-1">
+                  {(["natural", "browser"] as const).map((eng) => (
+                    <button
+                      key={eng}
+                      disabled={eng === "natural" && !speech.natural.available}
+                      onClick={() => update({ voice: { engine: eng } }, eng === "natural" ? "Natural voice on." : "Browser voice on.")}
+                      className={cn(
+                        "inline-flex h-7 items-center rounded-lg px-3 text-[13px] capitalize transition disabled:cursor-not-allowed disabled:opacity-40",
+                        (s.voice.engine === eng && (eng === "browser" || speech.natural.available)) || (eng === "browser" && !speech.natural.available)
+                          ? "bg-surface text-fg shadow-sm"
+                          : "text-muted hover:text-fg",
+                      )}
+                    >
+                      {eng}
+                    </button>
+                  ))}
+                </div>
+              }
+            />
             <Row title="Read replies aloud" description="Alfred speaks every answer. Spoken questions are always answered aloud." control={<Switch checked={s.voice.autoSpeak} onCheckedChange={(v) => update({ voice: { autoSpeak: v } })} aria-label="Read replies aloud" />} />
             <Row
-              title="Voice"
-              description={speech.supported ? `Using: ${activeVoice?.name ?? "browser default"}` : "Speech isn't supported in this browser."}
+              title="Browser voice"
+              description={speech.supported ? `Free fallback voice: ${activeVoice?.name ?? "browser default"}` : "Speech isn't supported in this browser."}
               disabled={!speech.supported}
               control={
                 <div className="flex items-center gap-2">
@@ -219,7 +282,7 @@ export function SettingsView({ claudeReady, dataFile }: { claudeReady: boolean; 
                       </option>
                     ))}
                   </Select>
-                  <Button variant="secondary" size="icon" aria-label="Test voice" onClick={() => speech.speak(`Good ${now.getHours() < 12 ? "morning" : "afternoon"}, ${s.userName}. This is how I sound.`, { voiceName: s.voice.voiceName, rate: s.voice.rate })}>
+                  <Button variant="secondary" size="icon" aria-label="Test voice" onClick={() => speech.speak(`Good ${now.getHours() < 12 ? "morning" : "afternoon"}, ${s.addressAs}. This is how I sound.`)}>
                     <Play />
                   </Button>
                 </div>

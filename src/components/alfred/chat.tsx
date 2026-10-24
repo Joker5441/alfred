@@ -24,7 +24,7 @@ export const STARTER_PROMPTS: { group: string; prompts: string[] }[] = [
   { group: "Actions", prompts: ["Create a task to follow up with the estate agent", "Mark the cleaning task as complete", "Reserve the flat for next weekend", "Create a project called Morning News. I want to build an automated daily news podcast."] },
 ];
 
-function ProposalCard({ message }: { message: ChatMessage }) {
+export function ProposalCard({ message }: { message: ChatMessage }) {
   const { resolveProposal } = useChat();
   const p = message.reply!.proposal!;
   const pending = message.proposalState === "pending";

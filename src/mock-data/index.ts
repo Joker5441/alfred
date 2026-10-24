@@ -17,11 +17,13 @@ import { seedHmrc, seedNuclear } from "./work";
 
 export const DEFAULT_SETTINGS: Settings = {
   userName: appConfig.ownerName,
+  addressAs: "Sir",
   assistantName: appConfig.name,
   theme: "dark",
+  uiStyle: "minimal",
   includeProfessional: true,
   projectAccess: { hmrc: true, nuclear: true },
-  voice: { autoSpeak: false, voiceName: "", rate: 1 },
+  voice: { autoSpeak: false, voiceName: "", rate: 1, engine: "natural" },
   assistantProvider: "mock",
   rollingDates: true,
 };

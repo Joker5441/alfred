@@ -187,11 +187,15 @@ export const commandSchema = z.discriminatedUnion("type", [
     patch: z
       .object({
         userName: z.string().trim().min(1).max(40),
+        addressAs: z.string().trim().min(1).max(40),
         assistantName: z.string().trim().min(1).max(40),
         theme: z.enum(["dark", "light"]),
+        uiStyle: z.enum(["minimal", "classic"]),
         includeProfessional: z.boolean(),
         projectAccess: z.record(z.string(), z.boolean()),
-        voice: z.object({ autoSpeak: z.boolean(), voiceName: z.string().max(120), rate: z.number().min(0.5).max(2) }).partial(),
+        voice: z
+          .object({ autoSpeak: z.boolean(), voiceName: z.string().max(120), rate: z.number().min(0.5).max(2), engine: z.enum(["natural", "browser"]) })
+          .partial(),
         assistantProvider: z.enum(["mock", "claude"]),
         rollingDates: z.boolean(),
       })

@@ -506,8 +506,12 @@ export interface WebsiteChange {
 
 export interface Settings {
   userName: string;
+  /** How Alfred addresses Shalin when speaking, e.g. "Sir". */
+  addressAs: string;
   assistantName: string;
   theme: "dark" | "light";
+  /** "minimal": greeting + voice orb home without a sidebar. "classic": the full dashboard with sidebar. */
+  uiStyle: "minimal" | "classic";
   /** Master switch: include professional (employer) work in Alfred at all. */
   includeProfessional: boolean;
   /** Per-project switch for professional projects (missing = included). */
@@ -517,6 +521,8 @@ export interface Settings {
     autoSpeak: boolean;
     /** Preferred browser voice name; empty = best available British voice. */
     voiceName: string;
+    /** "natural" uses the server's neural voice (ElevenLabs/OpenAI) when configured; "browser" is free and offline. */
+    engine: "natural" | "browser";
     rate: number;
   };
   /** "mock" = built-in rule-based demo assistant; "claude" = optional real Claude API. */

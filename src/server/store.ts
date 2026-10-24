@@ -14,7 +14,7 @@ import path from "node:path";
 import { appConfig } from "@/config/app";
 import { dayDiff, shiftDatesDeep, toISODate } from "@/core/dates";
 import type { AlfredState } from "@/core/types";
-import { buildSeedState } from "@/mock-data";
+import { DEFAULT_SETTINGS, buildSeedState } from "@/mock-data";
 
 const DATA_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), appConfig.dataFile);
 
@@ -51,6 +51,12 @@ async function writeFile(state: AlfredState): Promise<void> {
   await fs.rename(tmp, DATA_FILE);
 }
 
+/** Adds settings introduced after this data file was created, keeping the user's own values. */
+export function withDefaultSettings(state: AlfredState): AlfredState {
+  const settings = { ...DEFAULT_SETTINGS, ...state.settings, voice: { ...DEFAULT_SETTINGS.voice, ...state.settings.voice } };
+  return JSON.stringify(settings) === JSON.stringify(state.settings) ? state : { ...state, settings };
+}
+
 /** Moves every date in the scenario forward by `days` (meta and settings untouched). */
 export function rollForward(state: AlfredState, days: number, today: string): AlfredState {
   const { meta, settings, ...collections } = state;
@@ -64,6 +70,11 @@ async function loadUnlocked(now: Date): Promise<AlfredState> {
     state = buildSeedState(now);
     await writeFile(state);
     return state;
+  }
+  const upgraded = withDefaultSettings(state);
+  if (upgraded !== state) {
+    state = upgraded;
+    await writeFile(state);
   }
   const today = toISODate(now);
   if (state.settings.rollingDates) {

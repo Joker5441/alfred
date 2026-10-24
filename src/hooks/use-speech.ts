@@ -1,13 +1,16 @@
 "use client";
 
 /**
- * Browser voice support (no external services):
- *  - Speech-to-text via the Web Speech API (Chrome, Edge, Safari).
- *  - Text-to-speech via speechSynthesis, preferring a British voice.
+ * Voice support:
+ *  - Speech-to-text via the browser's Web Speech API (Chrome, Edge, Safari).
+ *  - Text-to-speech via a natural neural voice (ElevenLabs/OpenAI through
+ *    /api/tts) when configured, otherwise the best British browser voice.
  * Both degrade gracefully: if unsupported, the UI hides or disables the controls.
  * An always-listening "Hey Alfred" wake word is deliberately not included.
  */
 import * as React from "react";
+import { prepareSpeech, splitForSpeech } from "@/core/speech";
+import { useAlfred } from "@/store/alfred-store";
 
 interface RecognitionLike {
   lang: string;
@@ -90,24 +93,81 @@ export function useSpeechRecognition(onFinal: (text: string) => void) {
   return { supported, listening, interim, error, start, stop, clearError: () => setError(null) };
 }
 
-const PREFERRED_VOICES = ["Daniel", "Arthur", "Google UK English Male", "Microsoft Ryan", "Oliver", "Google UK English Female"];
+const PREFERRED_VOICES = ["Daniel", "Arthur", "Google UK English Male", "Microsoft Ryan", "Microsoft Thomas", "Oliver", "Google UK English Female"];
 
+/** Picks the most natural-sounding British voice the browser offers. */
 export function pickVoice(voices: SpeechSynthesisVoice[], preferred?: string): SpeechSynthesisVoice | undefined {
   if (preferred) {
     const v = voices.find((x) => x.name === preferred);
     if (v) return v;
   }
-  for (const name of PREFERRED_VOICES) {
-    const v = voices.find((x) => x.name.startsWith(name));
-    if (v) return v;
+  const score = (v: SpeechSynthesisVoice) => {
+    let s = 0;
+    if (/natural|neural|premium|enhanced/i.test(v.name)) s += 6;
+    if (v.lang === "en-GB" || /united kingdom|british|\bUK\b/i.test(v.name)) s += 4;
+    const i = PREFERRED_VOICES.findIndex((p) => v.name.startsWith(p));
+    if (i >= 0) s += 3 - i * 0.2;
+    return s;
+  };
+  return [...voices].filter((v) => v.lang.startsWith("en")).sort((a, b) => score(b) - score(a))[0] ?? voices[0];
+}
+
+export interface NaturalVoiceStatus {
+  available: boolean;
+  provider?: string;
+  voice?: string;
+}
+
+// One voice at a time across the whole app: starting to speak anywhere stops everything else.
+let playToken = 0;
+let currentAudio: HTMLAudioElement | null = null;
+
+function stopAll() {
+  playToken += 1;
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio = null;
   }
-  return voices.find((v) => v.lang === "en-GB") ?? voices.find((v) => v.lang.startsWith("en"));
+  if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
+async function fetchSpeech(text: string): Promise<Blob> {
+  const res = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+  if (!res.ok) throw new Error(`Voice service error ${res.status}`);
+  return res.blob();
+}
+
+function playBlob(blob: Blob, token: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (token !== playToken) return resolve();
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    currentAudio = audio;
+    const finish = () => {
+      URL.revokeObjectURL(url);
+      resolve();
+    };
+    audio.onended = finish;
+    audio.onpause = finish;
+    audio.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Playback failed"));
+    };
+    audio.play().catch((error) => {
+      URL.revokeObjectURL(url);
+      reject(error);
+    });
+  });
 }
 
 export function useSpeechSynthesis() {
-  const supported = React.useSyncExternalStore(noopSubscribe, () => "speechSynthesis" in window, () => false);
+  const { state } = useAlfred();
+  const prefs = state.settings.voice;
+  const supported = React.useSyncExternalStore(noopSubscribe, () => "speechSynthesis" in window || "Audio" in window, () => false);
   const [speaking, setSpeaking] = React.useState(false);
   const [voices, setVoices] = React.useState<SpeechSynthesisVoice[]>([]);
+  const [natural, setNatural] = React.useState<NaturalVoiceStatus>({ available: false });
+  const mine = React.useRef(0);
 
   React.useEffect(() => {
     if (!("speechSynthesis" in window)) return;
@@ -120,28 +180,84 @@ export function useSpeechSynthesis() {
     };
   }, []);
 
+  React.useEffect(() => {
+    let alive = true;
+    fetch("/api/tts")
+      .then((r) => (r.ok ? r.json() : { available: false }))
+      .then((status: NaturalVoiceStatus) => {
+        if (alive) setNatural(status);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const cancel = React.useCallback(() => {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    stopAll();
     setSpeaking(false);
   }, []);
 
-  const speak = React.useCallback(
-    (text: string, opts: { voiceName?: string; rate?: number } = {}) => {
-      if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      const clean = text.replace(/\*\*/g, "").replace(/[•>#]/g, "").replace(/\n+/g, " ").replace(/£\s?([\d,]+)/g, "$1 pounds").replace(/\s+/g, " ");
-      const u = new SpeechSynthesisUtterance(clean);
-      const voice = pickVoice(window.speechSynthesis.getVoices(), opts.voiceName);
+  const speakWithBrowser = React.useCallback((chunks: string[], token: number, voiceName: string, rate: number) => {
+    if (!("speechSynthesis" in window) || !chunks.length) {
+      if (mine.current === token) setSpeaking(false);
+      return;
+    }
+    const voice = pickVoice(window.speechSynthesis.getVoices(), voiceName || undefined);
+    chunks.forEach((chunk, i) => {
+      const u = new SpeechSynthesisUtterance(chunk);
       if (voice) u.voice = voice;
       u.lang = voice?.lang ?? "en-GB";
-      u.rate = opts.rate ?? 1;
-      u.onstart = () => setSpeaking(true);
-      u.onend = () => setSpeaking(false);
-      u.onerror = () => setSpeaking(false);
+      u.rate = rate * 0.97;
+      u.pitch = 0.95;
+      if (i === chunks.length - 1) {
+        u.onend = () => {
+          if (mine.current === token) setSpeaking(false);
+        };
+        u.onerror = u.onend;
+      }
       window.speechSynthesis.speak(u);
+    });
+  }, []);
+
+  const speak = React.useCallback(
+    (text: string, opts: { voiceName?: string; rate?: number; engine?: "natural" | "browser" } = {}) => {
+      stopAll();
+      const token = playToken;
+      mine.current = token;
+      const chunks = splitForSpeech(prepareSpeech(text));
+      if (!chunks.length) return;
+      setSpeaking(true);
+      const voiceName = opts.voiceName ?? prefs.voiceName;
+      const rate = opts.rate ?? prefs.rate;
+      if ((opts.engine ?? prefs.engine) !== "natural" || !natural.available) {
+        speakWithBrowser(chunks, token, voiceName, rate);
+        return;
+      }
+      void (async () => {
+        let index = 0;
+        try {
+          let next = fetchSpeech(chunks[0]);
+          for (; index < chunks.length; index += 1) {
+            const blob = await next;
+            if (token !== playToken) break;
+            if (index + 1 < chunks.length) {
+              next = fetchSpeech(chunks[index + 1]);
+              next.catch(() => undefined); // handled when awaited
+            }
+            await playBlob(blob, token);
+            if (token !== playToken) break;
+          }
+          if (mine.current === token) setSpeaking(false);
+        } catch {
+          // The natural voice failed (offline, quota…): finish with the free browser voice.
+          if (token === playToken) speakWithBrowser(chunks.slice(index), token, voiceName, rate);
+          else if (mine.current === token) setSpeaking(false);
+        }
+      })();
     },
-    [],
+    [natural.available, prefs.engine, prefs.rate, prefs.voiceName, speakWithBrowser],
   );
 
-  return { supported, speaking, voices, speak, cancel };
+  return { supported, speaking, voices, natural, speak, cancel };
 }
