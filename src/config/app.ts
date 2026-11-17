@@ -4,7 +4,7 @@
  */
 export const appConfig = {
   name: "Alfred",
-  version: "1.0.0",
+  version: "1.2.0",
   ownerName: "Shalin",
   /** While true, the UI labels data and integrations as demonstration content. */
   demoMode: true,

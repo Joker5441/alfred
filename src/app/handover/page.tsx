@@ -18,6 +18,8 @@ const DOCS = [
   { slug: "scope", file: "docs/DEMO_SCOPE.md", title: "Demo scope", blurb: "Real vs simulated" },
   { slug: "roadmap", file: "docs/ROADMAP.md", title: "Roadmap", blurb: "Suggested next steps" },
   { slug: "demo", file: "docs/DEMO_GUIDE.md", title: "Demo guide", blurb: "The 7-scene walkthrough" },
+  { slug: "shipping", file: "docs/SHIPPING.md", title: "Shipping", blurb: "Hand-over and hosting" },
+  { slug: "changelog", file: "CHANGELOG.md", title: "Changelog", blurb: "What's new" },
 ];
 
 async function readDoc(file: string): Promise<string> {

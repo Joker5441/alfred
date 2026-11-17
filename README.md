@@ -62,7 +62,7 @@ The scenario is always generated relative to today, so meetings and deadlines lo
 ## Checking everything works
 
 ```bash
-npm run check   # type-check + lint + 43 automated tests
+npm run check   # type-check + lint + 55 automated tests
 npm run build   # production build
 ```
 
@@ -76,6 +76,10 @@ npm run build   # production build
 - `data/alfred-db.json`: your local data (created automatically; safe to delete to start fresh)
 - `docs/`: vision, architecture, demo scope, handover guide, roadmap and demo guide
 - `CLAUDE.md`: context that Claude Code reads automatically
+
+## Shipping
+
+To hand Alfred over (private GitHub repository or zip) or to think about hosting it, see **[docs/SHIPPING.md](docs/SHIPPING.md)**. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## For Shalin
 
