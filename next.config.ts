@@ -10,6 +10,8 @@ import type { NextConfig } from "next";
  */
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // The Windows app packages a self-contained server (npm run package:windows sets ALFRED_STANDALONE=1).
+  output: process.env.ALFRED_STANDALONE === "1" ? "standalone" : undefined,
   turbopack: {
     rules: {
       "*.css": {

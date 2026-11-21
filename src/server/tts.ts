@@ -87,13 +87,16 @@ export class TtsError extends Error {
   }
 }
 
-const CACHE_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), "data", "tts-cache");
+// The turbopackIgnore hints stop the build from copying local data into packaged builds.
+const CACHE_DIR = process.env.ALFRED_DATA_DIR
+  ? path.join(/* turbopackIgnore: true */ process.env.ALFRED_DATA_DIR, "tts-cache")
+  : path.join(/* turbopackIgnore: true */ process.cwd(), "data", "tts-cache");
 
 export async function synthesize(text: string, fetchImpl: typeof fetch = fetch): Promise<Uint8Array> {
   const config = ttsConfig();
   if (!config) throw new TtsError("No natural voice service is configured.", 503);
   const key = crypto.createHash("sha256").update(`${config.provider}|${config.voice}|${config.model}|${text}`).digest("hex");
-  const file = path.join(CACHE_DIR, `${key}.mp3`);
+  const file = path.join(/* turbopackIgnore: true */ CACHE_DIR, `${key}.mp3`);
   try {
     return new Uint8Array(await fs.readFile(file));
   } catch {

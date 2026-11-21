@@ -1,6 +1,6 @@
 {
   "name": "alfred",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "description": "Project Alfred: a demo AI personal operating system built for Shalin. All data is fictional.",
   "scripts": {
@@ -14,7 +14,8 @@
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm run test",
     "reset-data": "tsx scripts/reset-data.ts",
-    "desktop-app": "bash scripts/desktop/make-desktop-app.sh"
+    "desktop-app": "node scripts/desktop-app.mjs",
+    "package:windows": "node scripts/windows/package.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.1",

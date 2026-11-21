@@ -17,7 +17,11 @@ This is your guide to **Alfred**, the personal operating system your nephew buil
 
 ---
 
-## 2. One-time setup (about 15 minutes)
+## 2. One-time setup (about 15 to 30 minutes)
+
+**On Windows, follow [INSTALL_WINDOWS.md](INSTALL_WINDOWS.md).** It covers everything step by step, and Claude Code does most of the work.
+
+On a Mac:
 
 1. **Install Node.js** (the engine that runs Alfred): go to [nodejs.org](https://nodejs.org), download the **LTS** version, and install it like any other app.
 2. **Install Claude Code**: follow the instructions at [claude.com/claude-code](https://claude.com/claude-code). You can use it in the Terminal, in the Claude desktop app, or in an editor like VS Code.
@@ -34,15 +38,18 @@ This is your guide to **Alfred**, the personal operating system your nephew buil
 
 ## 3. Starting and stopping Alfred
 
-### The easy way: the Alfred app (Mac)
+### The easy way: the Alfred icon (Mac and Windows)
 
-Run this once in the Alfred folder:
+Run this once in the Alfred folder (or ask Claude Code to):
 
 ```bash
 npm run desktop-app
 ```
 
-An **Alfred** icon appears on your Desktop (drag it to your Dock if you like). Double-click it to start Alfred in its own window. The first launch takes about a minute while it prepares; after that it's quick. To stop Alfred, quit it from the Dock (right-click → Quit). If you move the Alfred folder, run the command again. When Claude Code changes the code, the app notices and rebuilds itself next time you open it.
+An **Alfred** icon appears on your Desktop. Double-click it to start Alfred in its own window. The first launch takes a minute or two while it prepares; after that it's quick. When Claude Code changes the code, Alfred notices and rebuilds itself next time you open it. If you move the Alfred folder, run the command again.
+
+- **Mac:** drag the icon to your Dock if you like. To stop Alfred, quit it from the Dock (right-click → Quit).
+- **Windows:** Alfred is also in the Start menu (right-click it there → **Pin to taskbar**). To stop Alfred, close its window.
 
 ### The terminal way
 
@@ -206,8 +213,8 @@ Alfred has been designed for this: its data questions and actions are already se
 
 ## 12. If something goes wrong
 
-1. Read the error in the terminal and paste it to Claude: *"I got this error, please fix it:"*
-2. Stop and restart Alfred (Ctrl + C, then `npm run dev`).
+1. Read the error in the terminal and paste it to Claude: *"I got this error, please fix it:"* If you use the Alfred icon, ask Claude to read Alfred's logs instead (Windows: `%LOCALAPPDATA%\Alfred\Project\Logs`; Mac: `~/Library/Logs/Alfred`).
+2. Stop and restart Alfred (close its window or Ctrl + C, then start it again).
 3. Reset the demo data: `npm run reset-data`.
 4. Go back to your last checkpoint: *"Restore the last commit."*
 5. Last resort: delete the `node_modules` folder and run `npm install` again.

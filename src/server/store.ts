@@ -16,7 +16,10 @@ import { dayDiff, shiftDatesDeep, toISODate } from "@/core/dates";
 import type { AlfredState } from "@/core/types";
 import { DEFAULT_SETTINGS, buildSeedState } from "@/mock-data";
 
-const DATA_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), appConfig.dataFile);
+/** ALFRED_DATA_DIR lets an installed copy (e.g. the Windows app) keep its data in the user's profile. */
+const DATA_FILE = process.env.ALFRED_DATA_DIR
+  ? path.join(/* turbopackIgnore: true */ process.env.ALFRED_DATA_DIR, "alfred-db.json")
+  : path.join(/* turbopackIgnore: true */ process.cwd(), appConfig.dataFile);
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -48,7 +51,21 @@ async function writeFile(state: AlfredState): Promise<void> {
   await fs.mkdir(path.dirname(DATA_FILE), { recursive: true });
   const tmp = `${DATA_FILE}.tmp`;
   await fs.writeFile(tmp, JSON.stringify(state, null, 1), "utf8");
-  await fs.rename(tmp, DATA_FILE);
+  await replaceFile(tmp, DATA_FILE);
+}
+
+/** Windows can briefly lock a file (antivirus, search indexing), so the final rename is retried for up to ~2 seconds. */
+async function replaceFile(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await fs.rename(from, to);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (attempt >= 10 || (code !== "EPERM" && code !== "EACCES" && code !== "EBUSY")) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 50 * attempt));
+    }
+  }
 }
 
 /** Adds settings introduced after this data file was created, keeping the user's own values. */

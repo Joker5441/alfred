@@ -146,9 +146,25 @@ Alfred has two interchangeable layouts chosen by `settings.uiStyle`:
 
 Run `npm run check` (types, lint, tests) after any change.
 
-## Desktop app (macOS)
+## Desktop app (Mac and Windows)
 
-`npm run desktop-app` compiles a small AppleScript app (`scripts/desktop/Alfred.applescript`) with Alfred's icon. Opening it runs `scripts/desktop/alfred-launch.sh start`, which installs dependencies if missing, rebuilds when the code is newer than the last build, serves the production build on `127.0.0.1:3210`, and opens one Chrome app window (falling back to the default browser). Quitting the app runs `stop`, which closes that window and stops the server.
+`npm run desktop-app` (`scripts/desktop-app.mjs`) picks the right version for the computer.
+
+**Mac:** it compiles a small AppleScript app (`scripts/desktop/Alfred.applescript`) with Alfred's icon. Opening it runs `scripts/desktop/alfred-launch.sh start`, which installs dependencies if missing, rebuilds when the code is newer than the last build, serves the production build on `127.0.0.1:3210`, and opens one Chrome app window (falling back to the default browser). Quitting the app runs `stop`, which closes that window and stops the server.
+
+**Windows:** it compiles `Alfred.exe` from `scripts/windows/AlfredLauncher.cs` with the C# compiler built into Windows (.NET Framework 4, so C# 5 syntax only), then adds Desktop and Start-menu shortcuts that run `Alfred.exe --project <folder>`. Each launch installs dependencies if missing, rebuilds when the code changed, starts `next start` on `127.0.0.1:3210` with no console window (output goes to a log file via `scripts/windows/alfred-log.cjs`), and opens an Edge app window with its own profile (Chrome, then the default browser, as fallbacks). A small "Starting Alfred" window shows progress. The launcher watches the browser profile's `lockfile` and stops the server a few seconds after the last Alfred window closes. A second launch while Alfred is running just opens another window. `Alfred.exe --stop` stops everything.
+
+## Windows installer
+
+`npm run package:windows` (`scripts/windows/package.mjs`) makes a self-contained copy for people who won't develop Alfred:
+
+1. `next build` with `ALFRED_STANDALONE=1`, which switches on Next's `output: "standalone"` (a minimal server plus only the `node_modules` files it needs).
+2. Assembles `dist/windows/app`: the standalone server, `.next/static`, the docs (read by the Handover page), `alfred-server.cjs`, `node.exe` for Windows (downloaded from nodejs.org and checked against its published SHA-256) and `Alfred.exe`. It strips `data/` and `.env*` files, and stops if any secret from the local `.env` files appears in the bundle.
+3. Compiles `scripts/windows/alfred.iss` with Inno Setup into `dist/Alfred-Setup-<version>.exe`: a per-user install in `%LOCALAPPDATA%\Programs\Alfred` with no administrator prompt.
+
+The installed `Alfred.exe` starts `node\node.exe alfred-server.cjs`, which sets `ALFRED_DATA_DIR` to `%APPDATA%\Alfred` (the store and voice cache honour it), loads optional keys from `%APPDATA%\Alfred\alfred.env`, forces `127.0.0.1`, and then runs Next's `server.js`. Updates and uninstalls keep that folder.
+
+Steps 2 (the launcher) and 3 need Windows, so `.github/workflows/windows-installer.yml` runs everything on a GitHub Windows machine on each push to `main`, then `scripts/windows/smoke-test.mjs` installs the result silently, checks pages, the assistant, the API guard and data location, uninstalls it, and tests the project-folder mode (including a rebuild). Version tags (`v*`) attach the installer to a GitHub Release.
 
 ## API safety
 

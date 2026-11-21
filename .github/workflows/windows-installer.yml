@@ -1,0 +1,77 @@
+name: Windows installer
+
+# Builds Alfred-Setup-<version>.exe on a real Windows machine, installs it, checks that
+# Alfred starts and answers, uninstalls it, and tests `npm run desktop-app` too.
+# Download the installer from the run's "Artifacts" section on GitHub.
+# Pushing a version tag (for example v1.3.0) also attaches it to a GitHub Release.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test on Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install libraries
+        run: npm ci
+
+      - name: Type-check, lint and run the tests
+        run: npm run check
+
+      - name: Install Inno Setup (the installer builder)
+        run: choco upgrade innosetup -y --no-progress
+
+      - name: Build the installer
+        run: npm run package:windows
+
+      - name: Install, run and uninstall Alfred
+        run: node scripts/windows/smoke-test.mjs
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: Alfred-Setup
+          path: dist/Alfred-Setup-*.exe
+          if-no-files-found: error
+
+      - name: Upload logs (only if something failed)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs
+          path: |
+            dist/*.log
+            ~/AppData/Local/Alfred/*/Logs/*.log
+          if-no-files-found: ignore
+
+  release:
+    name: Attach the installer to a GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Alfred-Setup
+          path: installer
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: installer/Alfred-Setup-*.exe

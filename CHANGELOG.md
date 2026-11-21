@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 (17 Nov 2026)
+
+- **Windows support.** A step-by-step guide for installing Alfred on a Windows laptop with Claude Code (`docs/INSTALL_WINDOWS.md`), written so Claude can walk a first-time user through it.
+- **`npm run desktop-app` works on Windows**: Alfred icons on the Desktop and in the Start menu open Alfred in its own window, rebuilding it after code changes, just like the Mac app.
+- **Windows installer** (`Alfred-Setup-<version>.exe`) for people who only want to use Alfred. GitHub builds and tests it on a real Windows machine on every push, and attaches it to a GitHub Release when a version tag is pushed.
+- Saving is more reliable on Windows (it retries if antivirus briefly locks the data file).
+- Production builds no longer copy local data or cached voice audio into the build output.
+
 ## 1.2.0 (17 Nov 2026)
 
 - **Minimalist layout** (now the default): a large greeting, a voice circle to tap and talk, tasks and today's schedule on the left, London Visual Diary below, and project tiles behind a Projects button. The classic dashboard is still available from the top bar or Settings.

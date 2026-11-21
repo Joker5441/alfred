@@ -9,6 +9,7 @@ Read this first in every session. It explains what Alfred is, who it belongs to,
 - **Owner:** Shalin. He is the long-term owner and decision-maker for this project.
 - **Origin:** the first version (v1.0, a demo) was built by Shalin's nephew with Claude Code, to show what's possible.
 - **Shalin is not a professional developer.** Explain things in plain English, avoid jargon (or define it), make small changes, and tell him how to check each change in the browser.
+- **Shalin uses a Windows laptop** (Alfred was first built on a Mac). Give Windows instructions (File Explorer, the Start menu, `%LOCALAPPDATA%` paths) unless he says otherwise. Claude Code on Windows runs commands in Git Bash.
 - **The requirements are not fixed.** The six starting workspaces (HMRC, UK Nuclear Agency, London Visual Diary, Airbnb, Flat Sale, Personal) are examples. Shalin is expected to rename, remove, add and redefine anything. When a request conflicts with this file, Shalin's request wins; update this file to match.
 
 ## The most important rule: demo vs real
@@ -31,10 +32,22 @@ npm run check        # type-check + lint + tests: run after every change
 npm run build        # production build
 npm run demo         # build and start in production mode (smoothest for demos)
 npm run reset-data   # restore the original fictional scenario
-npm run desktop-app  # (macOS) create Alfred.app on the Desktop: double-click to start, quit from the Dock to stop
+npm run desktop-app  # Alfred icon on the Desktop (Mac: Alfred.app; Windows: shortcuts to Alfred.exe)
+npm run package:windows  # (Windows + Inno Setup) build dist/Alfred-Setup-<version>.exe; GitHub Actions does this on every push
 ```
 
 Node.js 20.9+ is required (24 LTS recommended). No API keys are needed.
+
+## Setting Alfred up on a new computer
+
+When someone has just cloned Alfred, or asks you to install it or "get it running", follow `docs/INSTALL_WINDOWS.md` (Windows) or the README's Quick start (Mac). In short:
+
+1. Check `node -v` (20.9+) and `git --version`. If Node.js is missing, ask them to install the LTS from nodejs.org (or run `winget install OpenJS.NodeJS.LTS` on Windows), then restart the Claude app so it sees the new PATH.
+2. `npm install` (a few minutes), then `npm run check`.
+3. `npm run desktop-app`, then tell them to double-click **Alfred** on the Desktop. The first start takes a minute or two because it builds Alfred.
+4. For a quick look instead: `npm run dev` in the background, then http://localhost:3000.
+
+Explain each step in plain English before running it, say what they'll see, and keep the project out of OneDrive-synced folders (Desktop, Documents).
 
 ## Architecture in one minute
 
@@ -69,6 +82,8 @@ Full details: `docs/ARCHITECTURE.md`.
 | `src/store/` | Client state: data store, chat, dialogs. |
 | `tests/` | Vitest tests for commands, assistant behaviour and the API guard. |
 | `scripts/desktop/` | The macOS desktop app: launcher (`alfred-launch.sh`), app builder, AppleScript and icon. |
+| `scripts/windows/` | The Windows app: `AlfredLauncher.cs` (Alfred.exe), `desktop-app.mjs`, the installer packager (`package.mjs`, `alfred.iss`), the installed app's server start-up (`alfred-server.cjs`) and the Windows smoke test. |
+| `.github/workflows/` | `windows-installer.yml`: builds and tests the Windows installer on GitHub on every push. |
 | `docs/` | Vision, architecture, scope, handover guide, roadmap, demo guide. |
 
 ## How to make common changes
@@ -105,7 +120,9 @@ Full details: `docs/ARCHITECTURE.md`.
 - **API safety:** every API route calls `rejectUnsafeRequest()` (`src/server/request-guard.ts`) so other websites can't drive Alfred. Keep that for any new route. The dev server still listens on the local network, so add sign-in before Alfred holds real data.
 - **Notifications:** a notification's first link is its subject. Only completing or reviewing that record resolves it; other links are context.
 - **Assistant actions:** intents that change data must ignore questions (`isQuestion()` in `intents.ts`). "Have I finished X?" answers, never ticks.
-- **Desktop app:** `scripts/desktop/alfred-launch.sh` serves a production build on `127.0.0.1:3210` in a Chrome app window, rebuilding when code changes. Logs: `~/Library/Logs/Alfred/server.log`.
+- **Desktop app (Mac):** `scripts/desktop/alfred-launch.sh` serves a production build on `127.0.0.1:3210` in a Chrome app window, rebuilding when code changes. Logs: `~/Library/Logs/Alfred/server.log`.
+- **Desktop app (Windows):** `Alfred.exe` (`scripts/windows/AlfredLauncher.cs`, compiled by `launcher.mjs` with the C# compiler built into Windows, so keep it to C# 5 syntax) does the same in an Edge app window and stops the server when the last window closes. `--project <folder>` runs a checkout (what `npm run desktop-app` sets up); without it, it runs the installed app. Logs: `%LOCALAPPDATA%\Alfred\Project\Logs` (or `\App\Logs` for the installed app).
+- **Windows installer:** `npm run package:windows` builds Next's standalone output (`ALFRED_STANDALONE=1`), bundles `node.exe`, and compiles `alfred.iss` with Inno Setup. The installed app keeps its data in `%APPDATA%\Alfred` (`ALFRED_DATA_DIR`) and reads optional keys from `%APPDATA%\Alfred\alfred.env`. The packager strips `data/` and `.env*` files and refuses to package if a secret from your `.env` files appears in the bundle. Keep the `/* turbopackIgnore: true */` hints on `path.join` calls that touch `data/` or the docs, or the build will copy local data into the package. GitHub Actions builds and smoke-tests the installer on Windows (`scripts/windows/smoke-test.mjs`).
 - Dates: `ISODate` (`"2026-10-24"`) is a local calendar day; use helpers in `src/core/dates.ts`, never `new Date("2026-10-24")` directly.
 
 ## Working with Shalin

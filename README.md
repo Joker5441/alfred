@@ -1,8 +1,19 @@
-# Alfred: a personal operating system (demo v1.0)
+# Alfred: a personal operating system (demo)
 
 Alfred is a JARVIS-style assistant and dashboard built for **Shalin**: one place to see his day, his work, his photography business, his Airbnb flat, his flat sale and his personal projects, with an AI "chief of staff" he can talk to.
 
 > **This is a demonstration.** Every person, message, booking, number and document is fictional. No real accounts (email, calendar, Instagram, WhatsApp, Airbnb, websites or employers) are connected, and nothing is ever sent anywhere. The assistant is a rule-based demo, not a real AI model, and needs no API keys.
+
+## Installing on Windows (first time)
+
+New to Claude Code? Follow **[docs/INSTALL_WINDOWS.md](docs/INSTALL_WINDOWS.md)**. In short:
+
+1. Install **Git** ([git-scm.com](https://git-scm.com/downloads/win)) and **Node.js LTS** ([nodejs.org](https://nodejs.org)), then restart the Claude app.
+2. Make a `Projects` folder in your user folder (not in OneDrive, Desktop or Documents).
+3. Open **Claude Code** (the **Code** tab in the Claude app, Pro or Max plan) in that folder and ask it to clone this repository and follow `docs/INSTALL_WINDOWS.md`.
+4. Double-click the **Alfred** icon it puts on your Desktop.
+
+> **Claude, if you're helping someone install Alfred:** follow [docs/INSTALL_WINDOWS.md](docs/INSTALL_WINDOWS.md) (Windows) or the Quick start below (Mac) one step at a time, and explain each step in plain English.
 
 ## Quick start
 
@@ -28,13 +39,20 @@ npm run demo
 
 Switch any time with the layout button in the top bar, or **Settings → Profile & appearance → Layout**. Both use the same data. (The classic version is also tagged in git as `v1.1-classic`.)
 
-## Desktop app (macOS)
+## Desktop app (Mac and Windows)
 
 ```bash
 npm run desktop-app
 ```
 
-This puts an **Alfred** icon on your Desktop. Double-click it to start Alfred in its own window (Chrome app window, or your default browser). Quit Alfred from the Dock to stop it. Logs: `~/Library/Logs/Alfred/server.log`. Re-run the command if you move the project folder.
+This puts an **Alfred** icon on your Desktop. Double-click it to start Alfred in its own window. It runs this project folder and rebuilds itself after code changes, so it always shows the latest version. Re-run the command if you move the project folder.
+
+- **Mac:** creates `Alfred.app` (Chrome app window, or your default browser). Quit it from the Dock to stop it. Logs: `~/Library/Logs/Alfred/`.
+- **Windows:** creates Desktop and Start-menu shortcuts (Edge app window). Close the window to stop it. Logs: `%LOCALAPPDATA%\Alfred\Project\Logs`.
+
+## Windows installer
+
+For someone who only wants to *use* Alfred, there is a normal Windows installer, `Alfred-Setup-<version>.exe`. GitHub builds and tests it on a real Windows machine every time the code is pushed (`.github/workflows/windows-installer.yml`), and attaches it to a GitHub Release when a version tag such as `v1.3.0` is pushed. It needs no administrator rights, keeps its data in `%APPDATA%\Alfred`, and contains no API keys. To build it yourself on Windows: `npm run package:windows` (needs [Inno Setup](https://jrsoftware.org/isinfo.php)). See [docs/SHIPPING.md](docs/SHIPPING.md).
 
 ## What you can do
 
@@ -62,7 +80,7 @@ The scenario is always generated relative to today, so meetings and deadlines lo
 ## Checking everything works
 
 ```bash
-npm run check   # type-check + lint + 55 automated tests
+npm run check   # type-check + lint + 59 automated tests
 npm run build   # production build
 ```
 
@@ -74,7 +92,9 @@ npm run build   # production build
 - `src/mock-data/`: the fictional scenario
 - `src/integrations/`: interfaces for connecting real services later
 - `data/alfred-db.json`: your local data (created automatically; safe to delete to start fresh)
-- `docs/`: vision, architecture, demo scope, handover guide, roadmap and demo guide
+- `scripts/`: the desktop app (`desktop/` for Mac, `windows/` for Windows and the installer) and the data reset
+- `.github/workflows/`: the automatic Windows build and test
+- `docs/`: vision, architecture, demo scope, handover guide, Windows install guide, roadmap and demo guide
 - `CLAUDE.md`: context that Claude Code reads automatically
 
 ## Shipping

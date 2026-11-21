@@ -12,6 +12,7 @@ export const metadata = { title: "Handover guide" };
 const DOCS = [
   { slug: "handover", file: "docs/HANDOVER.md", title: "Handover guide", blurb: "Start here, Shalin" },
   { slug: "readme", file: "README.md", title: "README", blurb: "Install, run, reset" },
+  { slug: "windows", file: "docs/INSTALL_WINDOWS.md", title: "Install on Windows", blurb: "Step by step, with Claude Code" },
   { slug: "claude", file: "CLAUDE.md", title: "CLAUDE.md", blurb: "Context for Claude Code" },
   { slug: "vision", file: "docs/VISION.md", title: "Vision", blurb: "The long-term ambition" },
   { slug: "architecture", file: "docs/ARCHITECTURE.md", title: "Architecture", blurb: "How Alfred is built" },

@@ -4,17 +4,13 @@ How to hand Alfred over to Shalin, and what to know before ever putting it onlin
 
 ## The short answer
 
-**Ship it as code that Shalin runs on his own Mac.** That is what Alfred is built for: one person, one computer, a local data file, and Claude Code to keep developing it. Use a **private GitHub repository** (best) or a **zip file**.
+**Put the code in a private GitHub repository, invite Shalin, and send him the link with the prompt below.** He installs it on his Windows laptop with Claude Code, which is also how he'll keep changing it. Alfred is built for exactly this: one person, one computer, a local data file, and Claude Code to develop it further.
 
 **Don't put it on a public website yet.** Alfred has no sign-in, so anyone with the link could read and change everything and use up the voice credits. It also stores its data in a local file, which hosts such as Vercel or Netlify throw away between requests. See "If you want it online later" below.
 
 ---
 
-## Option A: private GitHub repository (recommended)
-
-Keeps the full history, so Shalin (and Claude Code) can see every change and roll back safely.
-
-**You, once:**
+## Step 1: put Alfred on GitHub (you, once)
 
 1. On [github.com](https://github.com/new), create a **private** repository called `alfred`. Don't add a README, licence or `.gitignore` (the project already has them).
 2. In the Alfred folder, connect it and upload everything, including the version tags:
@@ -22,36 +18,62 @@ Keeps the full history, so Shalin (and Claude Code) can see every change and rol
    git remote add origin https://github.com/YOUR-USERNAME/alfred.git
    git push -u origin main --tags
    ```
-3. In the repository's **Settings → Collaborators**, invite Shalin.
+3. In the repository's **Settings → Collaborators**, invite Shalin's GitHub account. He needs to accept the invitation email.
 
-Your `.env.local` (with your ElevenLabs key) and your local demo data are excluded automatically by `.gitignore`, so they never leave your computer.
+Your `.env.local` (with your ElevenLabs key), your local demo data and `node_modules` are excluded by `.gitignore`, so they never leave your computer.
+
+## Step 2: send Shalin the link and his prompt
+
+Shalin opens the Claude app on his Windows laptop and sends:
+
+```
+I have not used Claude Code before. I want to install this Project (https://github.com/YOUR-USERNAME/alfred). Walk me through exactly how to install the project and get it up and running
+```
+
+The README sends Claude to [INSTALL_WINDOWS.md](INSTALL_WINDOWS.md), which walks him through it. He installs Git and Node.js, opens Claude Code in a `Projects` folder, and Claude Code clones Alfred, installs it, runs the checks and puts an **Alfred** icon on his Desktop. Allow about 30 minutes.
+
+What he needs: a Claude **Pro or Max** plan (Claude Code is included), a GitHub account, and Windows 10 or 11.
+
+### Can Claude open the link?
+
+Claude can only read a GitHub page it's allowed to see.
+
+- **Private repository (recommended):** Claude's normal chat can't open a private link, so its first answer may be general rather than Alfred-specific. That still works: Claude will get him to install Git and Node.js and open Claude Code. He then sends the same prompt in **Claude Code**, which signs in to GitHub (a browser sign-in window appears) and reads the exact guide. For a smoother start, also send him the guide's own link, `https://github.com/YOUR-USERNAME/alfred/blob/main/docs/INSTALL_WINDOWS.md`, which he can open in his browser once he's signed in to GitHub.
+- **Public repository:** Claude can read everything straight away. Nothing secret is in the code (keys and data stay on your Mac), but anyone could see it, including Shalin's name and the outline of his work and side businesses. Only do this if he's happy with that.
+
+---
+
+## The Windows installer (optional)
+
+For someone who only wants to *use* Alfred, not change it, there is a normal installer, `Alfred-Setup-<version>.exe`. You don't build it yourself: every push to GitHub starts the **Windows installer** workflow (`.github/workflows/windows-installer.yml`). On a fresh Windows machine it builds the installer, installs Alfred, checks that it starts and answers, uninstalls it, and tests `npm run desktop-app` too. It takes about 10 minutes.
+
+**To download it:**
+
+- **After any push:** on GitHub, open **Actions → Windows installer →** the latest run, then **Artifacts → Alfred-Setup** (a zip with the `.exe` inside). GitHub keeps these for 90 days.
+- **As a release:** push a version tag and the installer is attached to a GitHub Release (the repository's **Releases** page):
+  ```bash
+  git tag v1.3.0
+  git push origin v1.3.0
+  ```
+
+Things to know:
+
+- A **green tick** means every check passed on Windows. A **red cross** means something failed: open the run to see which check, and download the "logs" artifact. You can paste the error into Claude Code and ask it to fix it.
+- The installer isn't code-signed (that needs a paid certificate), so Windows shows **"Windows protected your PC"** the first time. Click **More info → Run anyway**.
+- It installs for the current user only (no administrator rights), keeps data in `%APPDATA%\Alfred`, and contains no API keys. Users add their own voice key from **Start menu → Alfred settings (voice key)**.
+- Each run uses some of your account's free GitHub Actions minutes (Windows machines use them faster). Occasional pushes are well within the free allowance.
+
+---
 
 ## Option B: zip file
 
-Send `Alfred-v1.2.0.zip` by AirDrop, email or Google Drive. It was made with `git archive`, so it contains the project and nothing private: **no API keys, no local data, no `node_modules`**. It doesn't include the git history. Shalin can start fresh with *"Set up git for this project"* in Claude Code.
-
-To make a new zip after future changes (run in the Alfred folder):
+If GitHub isn't an option, make a zip that contains the project and nothing private (**no API keys, no local data, no `node_modules`**). Run this in the Alfred folder:
 
 ```bash
 git archive --format=zip --prefix=alfred/ -o ~/Desktop/Alfred.zip HEAD
 ```
 
----
-
-## Shalin's setup (either option)
-
-1. Install **Node.js LTS** from [nodejs.org](https://nodejs.org) and **Claude Code** from [claude.com/claude-code](https://claude.com/claude-code).
-2. Get the code: `git clone https://github.com/YOUR-USERNAME/alfred.git` (Option A), or unzip the file (Option B).
-3. In the Alfred folder:
-   ```bash
-   npm install
-   cp .env.example .env.local
-   npm run desktop-app
-   ```
-4. Optional natural voice: put an ElevenLabs API key after `ELEVENLABS_API_KEY=` in `.env.local` (his own account is best, since usage is billed to whoever owns the key). Without a key, Alfred uses the free browser voice.
-5. Double-click **Alfred** on the Desktop. The first launch takes about a minute.
-
-Then he opens Claude Code in the folder (`claude`) and starts with `docs/HANDOVER.md`.
+Send it by email or Google Drive. Shalin unzips it into his `Projects` folder, opens Claude Code in the `alfred` folder, and asks: *"Set this project up following docs/INSTALL_WINDOWS.md (from step 6) and set up git for it."* A zip doesn't include the git history, and Claude can't open it from a link.
 
 ---
 
@@ -62,7 +84,7 @@ ChatGPT (including its Codex coding agent) reads `AGENTS.md`, which points it to
 ```
 I'm handing over a Next.js 16 app called Alfred (a demo personal assistant) to my uncle.
 First read AGENTS.md, CLAUDE.md and docs/SHIPPING.md.
-Help me ship it using Option A (private GitHub repository) from docs/SHIPPING.md.
+Help me with Step 1 of docs/SHIPPING.md: put it in a private GitHub repository and invite him.
 Rules: never commit .env.local or any API key; don't deploy it to a public host;
 keep all data fictional; run `npm run check` and `npm run build` after any change.
 ```

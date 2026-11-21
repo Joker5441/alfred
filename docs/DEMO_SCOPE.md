@@ -22,8 +22,9 @@ Alfred v1.0 is a **demonstration**. This page draws a clear line between what ge
 | Voice | Browser speech-to-text (Chrome/Edge/Safari); natural neural voice via ElevenLabs/OpenAI when an API key is added (otherwise the best British browser voice) |
 | Morning greeting & news | "Good morning, Alfred" gives the scripted greeting from live demo data; "yes" reads real BBC News headlines (public RSS feed, the only live data source) |
 | Themes & layout | Dark (default) and light; responsive down to phone width; collapsible sidebar; ⌘K command palette; ⌘J assistant |
-| Tests | 55 automated tests for commands, assistant behaviour, voice, news and API safety |
-| Desktop app (macOS) | `npm run desktop-app` creates Alfred.app: double-click to start in its own window, quit from the Dock to stop |
+| Tests | 59 automated tests for commands, assistant behaviour, voice, news, API safety and Windows settings, plus an automatic Windows install-and-run check on GitHub |
+| Desktop app (Mac and Windows) | `npm run desktop-app` puts an Alfred icon on the Desktop: double-click to start in its own window; quit from the Dock (Mac) or close the window (Windows) to stop |
+| Windows installer | `Alfred-Setup-<version>.exe`, built and tested on Windows by GitHub Actions; per-user install, no administrator rights, data in `%APPDATA%\Alfred` |
 
 ## 🎭 Simulated (looks real, but nothing leaves the computer)
 

@@ -15,4 +15,4 @@ This is **Alfred**, a demo personal assistant built for Shalin. The full context
 - All data is fictional and no real accounts are connected. Keep it that way unless the owner asks.
 - Never commit `.env.local` or any API key.
 - Run `npm run check` and `npm run build` after every change.
-- Shipping and hosting guidance: `docs/SHIPPING.md`.
+- Shipping and hosting guidance: `docs/SHIPPING.md`. Installing on Windows: `docs/INSTALL_WINDOWS.md`.

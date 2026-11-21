@@ -45,3 +45,6 @@ next-env.d.ts
 /data/*.json
 /data/*.tmp
 /data/tts-cache/
+
+# Windows installer build output (npm run package:windows)
+/dist/
