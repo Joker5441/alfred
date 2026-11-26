@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0 (26 Nov 2026)
+
+- **API keys tab** (Settings → API keys): enter keys for the natural voice (ElevenLabs/OpenAI), the news feed and a future Claude brain while Alfred is running. Keys are saved privately on your computer and are never shown in the browser.
+- The natural voice now works out of the box, with a built-in default that any key you enter overrides.
+
 ## 1.3.0 (17 Nov 2026)
 
 - **Windows support.** A step-by-step guide for installing Alfred on a Windows laptop with Claude Code (`docs/INSTALL_WINDOWS.md`), written so Claude can walk a first-time user through it.
