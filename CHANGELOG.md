@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0 (26 Nov 2026)
+
+- **Voice input via ElevenLabs.** When an ElevenLabs key is set, Alfred transcribes what you say with ElevenLabs (speech-to-text), with the key kept on the server. Without a key it uses the browser's built-in recognition, as before — and voice input now works in Firefox too.
+
 ## 1.4.0 (26 Nov 2026)
 
 - **API keys tab** (Settings → API keys): enter keys for the natural voice (ElevenLabs/OpenAI), the news feed and a future Claude brain while Alfred is running. Keys are saved privately on your computer and are never shown in the browser.
