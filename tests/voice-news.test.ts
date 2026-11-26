@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseRss } from "@/server/news";
+import { buildSttRequest, sttConfig, sttStatus } from "@/server/stt";
 import { buildTtsRequest, ttsConfig, ttsStatus } from "@/server/tts";
 
 describe("natural voice service (no paid calls)", () => {
@@ -37,5 +38,24 @@ describe("news feed", () => {
       { title: "Bridge reopens", summary: "Traffic flows & trains run.", link: "https://example.com/a?x=1&y=2" },
       { title: "Second story", summary: "", link: "https://example.com/b" },
     ]);
+  });
+});
+
+describe("speech-to-text (no paid calls)", () => {
+  it("is off until an ElevenLabs key is configured", () => {
+    expect(sttConfig({})).toBeNull();
+    expect(sttStatus({})).toEqual({ available: false });
+  });
+
+  it("builds the ElevenLabs Scribe request", () => {
+    const config = sttConfig({ ELEVENLABS_API_KEY: "test-key" })!;
+    expect(config.provider).toBe("elevenlabs");
+    const { url, init } = buildSttRequest(config, new Uint8Array([1, 2, 3]), "audio/webm");
+    expect(url).toBe("https://api.elevenlabs.io/v1/speech-to-text");
+    expect((init.headers as Record<string, string>)["xi-api-key"]).toBe("test-key");
+    const form = init.body as FormData;
+    expect(form.get("model_id")).toBe("scribe_v1");
+    expect(form.get("file")).toBeInstanceOf(Blob);
+    expect(sttStatus({ ELEVENLABS_API_KEY: "x" })).toMatchObject({ available: true, provider: "ElevenLabs" });
   });
 });

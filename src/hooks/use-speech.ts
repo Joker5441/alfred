@@ -2,7 +2,10 @@
 
 /**
  * Voice support:
- *  - Speech-to-text via the browser's Web Speech API (Chrome, Edge, Safari).
+ *  - Speech-to-text: ElevenLabs Scribe via /api/stt when an ElevenLabs key is
+ *    configured (records with MediaRecorder, sends the audio to the server to
+ *    keep the key off the browser); otherwise the browser's Web Speech API
+ *    (Chrome, Edge, Safari).
  *  - Text-to-speech via a natural neural voice (ElevenLabs/OpenAI through
  *    /api/tts) when configured, otherwise the best British browser voice.
  * Both degrade gracefully: if unsupported, the UI hides or disables the controls.
@@ -34,22 +37,59 @@ function getRecognition(): RecognitionCtor | undefined {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 }
 
+/** The first audio format MediaRecorder supports here, for ElevenLabs recording. */
+function getSupportedMime(): string | undefined {
+  if (typeof window === "undefined" || typeof window.MediaRecorder === "undefined") return undefined;
+  const ok = (type: string) => {
+    try {
+      return window.MediaRecorder.isTypeSupported(type);
+    } catch {
+      return false;
+    }
+  };
+  for (const type of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"]) {
+    if (ok(type)) return type;
+  }
+  return undefined;
+}
+
 export function useSpeechRecognition(onFinal: (text: string) => void) {
-  const supported = React.useSyncExternalStore(noopSubscribe, () => Boolean(getRecognition()), () => false);
+  const browserSupported = React.useSyncExternalStore(noopSubscribe, () => Boolean(getRecognition()), () => false);
+  const canRecord = React.useSyncExternalStore(
+    noopSubscribe,
+    () => typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia) && typeof window !== "undefined" && typeof window.MediaRecorder !== "undefined",
+    () => false,
+  );
+  const [elevenReady, setElevenReady] = React.useState(false);
   const [listening, setListening] = React.useState(false);
+  const [transcribing, setTranscribing] = React.useState(false);
   const [interim, setInterim] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const recRef = React.useRef<RecognitionLike | null>(null);
+  const mediaRef = React.useRef<{ recorder: MediaRecorder; stream: MediaStream } | null>(null);
   const finalRef = React.useRef(onFinal);
   React.useEffect(() => {
     finalRef.current = onFinal;
   }, [onFinal]);
 
-  const stop = React.useCallback(() => {
-    recRef.current?.stop();
+  // Does the server have ElevenLabs speech-to-text configured?
+  React.useEffect(() => {
+    let alive = true;
+    fetch("/api/stt")
+      .then((r) => (r.ok ? r.json() : { available: false }))
+      .then((s: { available?: boolean }) => {
+        if (alive) setElevenReady(Boolean(s.available));
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
   }, []);
 
-  const start = React.useCallback(() => {
+  const useEleven = elevenReady && canRecord;
+
+  // Browser Web Speech API: live transcription, no server round-trip.
+  const startBrowser = React.useCallback(() => {
     const Ctor = getRecognition();
     if (!Ctor) {
       setError("Voice input isn't supported in this browser. Try Chrome, Edge or Safari, or type instead.");
@@ -88,9 +128,91 @@ export function useSpeechRecognition(onFinal: (text: string) => void) {
     }
   }, []);
 
-  React.useEffect(() => () => recRef.current?.abort(), []);
+  // ElevenLabs: record, then send the audio to the server to transcribe.
+  const startEleven = React.useCallback(async () => {
+    setError(null);
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setError("Microphone access was blocked. Allow it in your browser settings, or type instead.");
+      return;
+    }
+    const mime = getSupportedMime();
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    } catch {
+      stream.getTracks().forEach((t) => t.stop());
+      setError("Voice recording isn't supported here. Try typing instead.");
+      return;
+    }
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (e) => {
+      if (e.data.size) chunks.push(e.data);
+    };
+    recorder.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      mediaRef.current = null;
+      const type = recorder.mimeType || mime || "audio/webm";
+      const blob = new Blob(chunks, { type });
+      if (!blob.size) {
+        setListening(false);
+        return;
+      }
+      setTranscribing(true);
+      void (async () => {
+        try {
+          const res = await fetch("/api/stt", { method: "POST", headers: { "Content-Type": type }, body: blob });
+          if (!res.ok) throw new Error(`stt ${res.status}`);
+          const data = (await res.json()) as { text?: string };
+          const text = (data.text ?? "").trim();
+          if (text) finalRef.current(text);
+          else setError("I didn't catch that. Try again.");
+        } catch {
+          setError("Transcription failed. Please try again, or type instead.");
+        } finally {
+          setTranscribing(false);
+          setListening(false);
+        }
+      })();
+    };
+    mediaRef.current = { recorder, stream };
+    setListening(true);
+    recorder.start();
+  }, []);
 
-  return { supported, listening, interim, error, start, stop, clearError: () => setError(null) };
+  const start = React.useCallback(() => {
+    if (listening || transcribing) return;
+    if (useEleven) void startEleven();
+    else startBrowser();
+  }, [useEleven, listening, transcribing, startEleven, startBrowser]);
+
+  const stop = React.useCallback(() => {
+    if (mediaRef.current) {
+      if (mediaRef.current.recorder.state !== "inactive") mediaRef.current.recorder.stop();
+    } else {
+      recRef.current?.stop();
+    }
+  }, []);
+
+  React.useEffect(
+    () => () => {
+      recRef.current?.abort();
+      const m = mediaRef.current;
+      if (m) {
+        try {
+          m.recorder.stop();
+        } catch {
+          /* already stopped */
+        }
+        m.stream.getTracks().forEach((t) => t.stop());
+      }
+    },
+    [],
+  );
+
+  return { supported: useEleven || browserSupported, listening, transcribing, interim, error, start, stop, clearError: () => setError(null) };
 }
 
 const PREFERRED_VOICES = ["Daniel", "Arthur", "Google UK English Male", "Microsoft Ryan", "Microsoft Thomas", "Oliver", "Google UK English Female"];
