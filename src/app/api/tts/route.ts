@@ -1,4 +1,5 @@
 import { rejectUnsafeRequest } from "@/server/request-guard";
+import { effectiveEnv } from "@/server/secrets";
 import { TtsError, synthesize, ttsStatus } from "@/server/tts";
 
 export const dynamic = "force-dynamic";
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 export function GET(request: Request) {
   const refused = rejectUnsafeRequest(request);
   if (refused) return refused;
-  return Response.json(ttsStatus());
+  return Response.json(ttsStatus(effectiveEnv()));
 }
 
 /** Turns text into speech with the configured neural voice. */

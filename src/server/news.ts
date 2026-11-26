@@ -4,12 +4,12 @@
  * Change it with NEWS_RSS_URL and NEWS_SOURCE_NAME in .env.local.
  */
 import type { Headline, NewsFeed } from "@/core/assistant/types";
+import { effectiveEnv } from "@/server/secrets";
 
-const FEED_URL = process.env.NEWS_RSS_URL || "https://feeds.bbci.co.uk/news/rss.xml";
-const SOURCE = process.env.NEWS_SOURCE_NAME || "BBC News";
+const DEFAULT_FEED_URL = "https://feeds.bbci.co.uk/news/rss.xml";
 const FRESH_FOR_MS = 15 * 60 * 1000;
 
-let cache: { at: number; feed: NewsFeed } | null = null;
+let cache: { at: number; url: string; feed: NewsFeed } | null = null;
 
 function decode(value: string): string {
   return value
@@ -37,10 +37,13 @@ export function parseRss(xml: string): Headline[] {
 }
 
 export async function fetchHeadlines(): Promise<NewsFeed> {
-  if (cache && Date.now() - cache.at < FRESH_FOR_MS) return cache.feed;
-  const res = await fetch(FEED_URL, { signal: AbortSignal.timeout(6000), headers: { "User-Agent": "Alfred personal assistant" } });
+  const env = effectiveEnv();
+  const feedUrl = env.NEWS_RSS_URL || DEFAULT_FEED_URL;
+  const source = env.NEWS_SOURCE_NAME || "BBC News";
+  if (cache && cache.url === feedUrl && Date.now() - cache.at < FRESH_FOR_MS) return cache.feed;
+  const res = await fetch(feedUrl, { signal: AbortSignal.timeout(6000), headers: { "User-Agent": "Alfred personal assistant" } });
   if (!res.ok) throw new Error(`News feed returned ${res.status}`);
-  const feed = { source: SOURCE, items: parseRss(await res.text()).slice(0, 8) };
-  cache = { at: Date.now(), feed };
+  const feed = { source, items: parseRss(await res.text()).slice(0, 8) };
+  cache = { at: Date.now(), url: feedUrl, feed };
   return feed;
 }

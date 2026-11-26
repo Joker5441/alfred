@@ -7,9 +7,10 @@ import { claudeProvider } from "@/core/assistant/claude";
 import { mockProvider } from "@/core/assistant/mock";
 import type { AssistantProvider } from "@/core/assistant/types";
 import type { Settings } from "@/core/types";
+import { effectiveEnv } from "@/server/secrets";
 
 export function claudeConfigured(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY);
+  return Boolean(effectiveEnv().ANTHROPIC_API_KEY);
 }
 
 export function pickProvider(settings: Settings): AssistantProvider {

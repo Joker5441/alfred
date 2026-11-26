@@ -10,6 +10,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { effectiveEnv } from "./secrets";
 
 export type TtsProviderId = "elevenlabs" | "openai";
 
@@ -93,7 +94,7 @@ const CACHE_DIR = process.env.ALFRED_DATA_DIR
   : path.join(/* turbopackIgnore: true */ process.cwd(), "data", "tts-cache");
 
 export async function synthesize(text: string, fetchImpl: typeof fetch = fetch): Promise<Uint8Array> {
-  const config = ttsConfig();
+  const config = ttsConfig(effectiveEnv());
   if (!config) throw new TtsError("No natural voice service is configured.", 503);
   const key = crypto.createHash("sha256").update(`${config.provider}|${config.voice}|${config.model}|${text}`).digest("hex");
   const file = path.join(/* turbopackIgnore: true */ CACHE_DIR, `${key}.mp3`);

@@ -115,6 +115,140 @@ function RateSlider({ value, onCommit }: { value: number; onCommit: (rate: numbe
   );
 }
 
+type KeyField = { id: string; label: string; group: "voice" | "news" | "assistant"; secret: boolean; placeholder?: string; help?: string };
+type KeyStatus = { id: string; configured: boolean; source: "saved" | "env" | "default" | "none" };
+type VoiceStatus = { available: boolean; provider?: string; voice?: string };
+type KeysResponse = { fields?: KeyField[]; status: KeyStatus[]; voice: VoiceStatus };
+
+const KEY_GROUPS: { id: KeyField["group"]; title: string; note: string }[] = [
+  { id: "voice", title: "Natural voice", note: "Text-to-speech. ElevenLabs is used when set, otherwise OpenAI." },
+  { id: "news", title: "News", note: "The feed read aloud for the morning news rundown." },
+  { id: "assistant", title: "Assistant (Claude)", note: "For a future real Claude brain. The demo assistant doesn't use it yet." },
+];
+
+const toStatusMap = (list: KeyStatus[]) => Object.fromEntries(list.map((s) => [s.id, s])) as Record<string, KeyStatus>;
+const sourceLabel = (source: KeyStatus["source"]) => (source === "saved" ? "Saved" : source === "default" ? "Built-in" : "From file");
+
+/** Lets the user enter service API keys. Values are stored server-side and never sent back to the browser. */
+function ApiKeysSection() {
+  const [fields, setFields] = React.useState<KeyField[]>([]);
+  const [status, setStatus] = React.useState<Record<string, KeyStatus>>({});
+  const [voice, setVoice] = React.useState<VoiceStatus | null>(null);
+  const [drafts, setDrafts] = React.useState<Record<string, string>>({});
+  const [reveal, setReveal] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  const [message, setMessage] = React.useState<{ tone: "ok" | "error"; text: string } | null>(null);
+
+  React.useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const res = await fetch("/api/settings/keys");
+        if (!res.ok) throw new Error();
+        const data = (await res.json()) as KeysResponse;
+        if (!live) return;
+        setFields(data.fields ?? []);
+        setStatus(toStatusMap(data.status));
+        setVoice(data.voice);
+      } catch {
+        if (live) setMessage({ tone: "error", text: "Couldn't load the key settings." });
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const save = async (values: Record<string, string>) => {
+    setSaving(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/settings/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ values }) });
+      if (!res.ok) throw new Error();
+      const data = (await res.json()) as KeysResponse;
+      setStatus(toStatusMap(data.status));
+      setVoice(data.voice);
+      setDrafts({});
+      setMessage({ tone: "ok", text: "Saved. Keys are kept on this computer only and never shown in the browser." });
+    } catch {
+      setMessage({ tone: "error", text: "Couldn't save. Please try again." });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const dirtyValues = Object.fromEntries(Object.entries(drafts).filter(([, v]) => v.trim() !== ""));
+  const dirty = Object.keys(dirtyValues).length > 0;
+
+  return (
+    <Section id="apikeys" icon={<KeyRound />} title="API keys" description="Add service keys here. They're stored on this computer only, never shown in the browser or sent anywhere except the service itself.">
+      <div className="space-y-5">
+        {KEY_GROUPS.map((group) => {
+          const groupFields = fields.filter((f) => f.group === group.id);
+          if (!groupFields.length) return null;
+          return (
+            <div key={group.id}>
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[12.5px] font-semibold text-fg">{group.title}</p>
+                {group.id === "voice" && voice && (
+                  <Badge tone={voice.available ? "demo" : "outline"}>{voice.available ? `Natural voice ready: ${voice.voice} (${voice.provider})` : "Browser voice"}</Badge>
+                )}
+              </div>
+              <p className="mb-2 text-[12px] text-muted">{group.note}</p>
+              <div className="divide-y divide-line">
+                {groupFields.map((f) => {
+                  const st = status[f.id];
+                  return (
+                    <div key={f.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-medium text-fg">{f.label}</p>
+                        {f.help && <p className="mt-0.5 text-[12px] text-muted">{f.help}</p>}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {st?.configured && <Badge tone="outline">{sourceLabel(st.source)}</Badge>}
+                        <Input
+                          type={f.secret && !reveal ? "password" : "text"}
+                          value={drafts[f.id] ?? ""}
+                          onChange={(e) => setDrafts((d) => ({ ...d, [f.id]: e.target.value }))}
+                          placeholder={st?.configured ? "Leave blank to keep" : f.placeholder}
+                          className="w-52"
+                          autoComplete="off"
+                          spellCheck={false}
+                          aria-label={f.label}
+                        />
+                        {st?.source === "saved" && (
+                          <Button variant="ghost" size="sm" disabled={saving} onClick={() => void save({ [f.id]: "" })}>
+                            Remove
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <label className="flex items-center gap-2 text-[12.5px] text-muted">
+            <input type="checkbox" checked={reveal} onChange={(e) => setReveal(e.target.checked)} className="accent-[var(--accent)]" />
+            Show keys while typing
+          </label>
+          <Button variant="primary" disabled={saving || !dirty} onClick={() => void save(dirtyValues)}>
+            {saving ? "Saving…" : "Save keys"}
+          </Button>
+        </div>
+        {message && <p className={cn("text-[12.5px]", message.tone === "ok" ? "text-fg-2" : "text-critical")}>{message.text}</p>}
+        <p className="flex gap-2 rounded-xl border border-line bg-surface-2/50 p-3 text-[12px] leading-relaxed text-muted">
+          <Lock className="mt-0.5 size-3.5 shrink-0" />
+          Keys are saved in a private file on this computer, never committed to git. A new voice key works on the next phrase Alfred speaks; reload Alfred if the voice-engine toggle above hasn&apos;t caught up.
+        </p>
+      </div>
+    </Section>
+  );
+}
+
 export function SettingsView({ claudeReady, dataFile }: { claudeReady: boolean; dataFile: string }) {
   const { state, dispatch, resetDemo, now } = useAlfred();
   const s = state.settings;
@@ -135,6 +269,7 @@ export function SettingsView({ claudeReady, dataFile }: { claudeReady: boolean; 
         {[
           ["#appearance", "Appearance"],
           ["#assistant", "Alfred & voice"],
+          ["#apikeys", "API keys"],
           ["#privacy", "Privacy"],
           ["#integrations", "Integrations"],
           ["#workspaces", "Workspaces"],
@@ -296,6 +431,8 @@ export function SettingsView({ claudeReady, dataFile }: { claudeReady: boolean; 
             />
           </div>
         </Section>
+
+        <ApiKeysSection />
 
         <Section id="privacy" icon={<ShieldCheck />} title="Privacy: professional work" description="Decide whether your employer work is part of Alfred at all.">
           <div className="divide-y divide-line">
