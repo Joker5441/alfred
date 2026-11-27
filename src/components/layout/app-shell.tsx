@@ -9,6 +9,7 @@ import { AlfredOrb } from "@/components/alfred/orb";
 import { ChatThread, Composer } from "@/components/alfred/chat";
 import { AppDialogs } from "@/components/shared/dialogs";
 import { ProjectIcon } from "@/components/shared/project-bits";
+import { WelcomeTour } from "@/components/shared/welcome-tour";
 import { Button } from "@/components/ui/button";
 import { Dialog, SheetContent, Tooltip } from "@/components/ui/overlays";
 import { Kbd } from "@/components/ui/primitives";
@@ -273,6 +274,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {floatingAlfred}
         <CommandPalette />
         <AppDialogs />
+        <WelcomeTour />
       </div>
     );
   }
@@ -297,6 +299,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {floatingAlfred}
       <CommandPalette />
       <AppDialogs />
+      <WelcomeTour />
     </div>
   );
 }

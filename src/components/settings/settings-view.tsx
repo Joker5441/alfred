@@ -5,6 +5,7 @@ import Link from "next/link";
 import * as React from "react";
 import { PageHeader } from "@/components/shared/page-header";
 import { ProjectIcon } from "@/components/shared/project-bits";
+import { WELCOME_TOUR_EVENT } from "@/components/shared/welcome-tour";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, Switch } from "@/components/ui/overlays";
 import { Badge, Card, Input, Select } from "@/components/ui/primitives";
@@ -334,6 +335,15 @@ export function SettingsView({ claudeReady, dataFile }: { claudeReady: boolean; 
                     </button>
                   ))}
                 </div>
+              }
+            />
+            <Row
+              title="Welcome tour"
+              description="Replay the first-run introduction to Alfred."
+              control={
+                <Button variant="secondary" size="md" onClick={() => window.dispatchEvent(new Event(WELCOME_TOUR_EVENT))}>
+                  Show tour
+                </Button>
               }
             />
           </div>

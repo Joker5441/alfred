@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0 (27 Nov 2026)
+
+- **Welcome tour.** A friendly first-run guide introduces Alfred, flags that it's a safe demo, points out the main parts (including clicking into Projects) and Settings, explains API keys in plain English (and that the built-in voice key is temporary), and shows how to connect real services by shaping Alfred with Claude Code. Replay it any time from Settings → Profile & appearance.
+
 ## 1.5.0 (26 Nov 2026)
 
 - **Voice input via ElevenLabs.** When an ElevenLabs key is set, Alfred transcribes what you say with ElevenLabs (speech-to-text), with the key kept on the server. Without a key it uses the browser's built-in recognition, as before — and voice input now works in Firefox too.
