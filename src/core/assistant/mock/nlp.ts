@@ -25,12 +25,20 @@ const BUILT_IN_ALIASES: Record<string, RegExp> = {
 };
 
 /** Finds the project a sentence is about (built-in aliases, then user project names). */
+/** Whole-word (or whole-phrase) match, so a custom project named "AI" doesn't match inside "email". */
+function wordInText(norm: string, phrase: string): boolean {
+  const p = phrase.trim().toLowerCase();
+  if (!p) return false;
+  const escaped = p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i").test(norm);
+}
+
 export function matchProject(norm: string, state: AlfredState): Project | undefined {
   for (const p of state.projects) {
-    if (!p.builtIn && p.status === "active" && norm.includes(p.name.toLowerCase())) return p;
+    if (!p.builtIn && p.status === "active" && wordInText(norm, p.name)) return p;
   }
   for (const p of state.projects) {
-    if (!p.builtIn && p.status === "active" && norm.includes(p.shortName.toLowerCase())) return p;
+    if (!p.builtIn && p.status === "active" && wordInText(norm, p.shortName)) return p;
   }
   // "Flat sale" phrases win over the Airbnb "flat" phrases.
   const order = ["flat-sale", "hmrc", "nuclear", "airbnb", "lvd", "personal"];
@@ -48,25 +56,27 @@ export function matchProject(norm: string, state: AlfredState): Project | undefi
 export function mentionedProjects(norm: string, state: AlfredState): Project[] {
   return state.projects.filter((p) => {
     const re = BUILT_IN_ALIASES[p.id];
-    return (re && re.test(norm)) || (!p.builtIn && norm.includes(p.name.toLowerCase()));
+    return (re && re.test(norm)) || (!p.builtIn && wordInText(norm, p.name));
   });
 }
 
+// Ordered most-specific first, so the first role match wins (e.g. "managing agent" before a bare "agent").
 const ROLE_WORDS: { re: RegExp; contactId: string }[] = [
-  { re: /estate agent|\bagent\b/, contactId: "c-hannah" },
-  { re: /my solicitor|\bsolicitor\b|conveyancer/, contactId: "c-oliver" },
   { re: /buyer'?s solicitor/, contactId: "c-fiona" },
   { re: /managing agent|crestway/, contactId: "c-crestway" },
+  { re: /estate agent/, contactId: "c-hannah" },
+  { re: /my solicitor|\bsolicitor\b|conveyancer/, contactId: "c-oliver" },
   { re: /\bcleaner\b/, contactId: "c-maria" },
   { re: /handyman/, contactId: "c-dev" },
   { re: /programme manager/, contactId: "c-priya" },
   { re: /product owner/, contactId: "c-grace" },
+  { re: /\bagent\b/, contactId: "c-hannah" },
 ];
 
 export function matchContact(norm: string, state: AlfredState): Contact | undefined {
-  const byRole = ROLE_WORDS.filter((r) => r.re.test(norm)).map((r) => state.contacts.find((c) => c.id === r.contactId));
-  // "buyer's solicitor" is more specific than "solicitor"
-  const specific = byRole.find((c) => c?.id === "c-fiona") ?? byRole.find(Boolean);
+  const specific = ROLE_WORDS.filter((r) => r.re.test(norm))
+    .map((r) => state.contacts.find((c) => c.id === r.contactId))
+    .find(Boolean);
   if (specific) return specific;
   for (const c of state.contacts) {
     const first = c.name.split(/[\s&]/)[0].toLowerCase();

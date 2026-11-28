@@ -74,6 +74,17 @@ function resolveNotificationsAbout(s: AlfredState, ctx: CommandContext, ref: Ent
   }
 }
 
+/** Re-opens notifications previously resolved for this record (used when a completion is undone or reopened). */
+function reopenNotificationsAbout(s: AlfredState, ref: EntityRef) {
+  for (const n of s.notifications) {
+    const subject = n.links[0];
+    if (n.status === "resolved" && subject?.kind === ref.kind && subject.id === ref.id) {
+      n.status = "open";
+      n.resolvedAt = undefined;
+    }
+  }
+}
+
 const who = (ctx: CommandContext) => (ctx.actor === "alfred" ? "Alfred" : "You");
 
 const handlers: { [K in CommandType]: Handler<K> } = {
@@ -105,6 +116,7 @@ const handlers: { [K in CommandType]: Handler<K> } = {
     if (cmd.patch.status === "done" && !t.completedAt) t.completedAt = ctx.now.toISOString();
     if (cmd.patch.status && cmd.patch.status !== "done") t.completedAt = undefined;
     if (cmd.patch.status === "done") resolveNotificationsAbout(s, ctx, { kind: "task", id: t.id });
+    if (cmd.patch.status && cmd.patch.status !== "done") reopenNotificationsAbout(s, { kind: "task", id: t.id });
     log(s, ctx, { projectId: t.projectId, summary: `${who(ctx)} updated "${t.title}"`, icon: "task", links: [{ kind: "task", id: t.id }] });
     return { summary: `Updated "${t.title}".`, ref: { kind: "task", id: t.id } };
   },
@@ -120,6 +132,7 @@ const handlers: { [K in CommandType]: Handler<K> } = {
     const t = must(s.tasks.find((x) => x.id === cmd.taskId), "That task");
     t.status = "todo";
     t.completedAt = undefined;
+    reopenNotificationsAbout(s, { kind: "task", id: t.id });
     log(s, ctx, { projectId: t.projectId, summary: `${who(ctx)} reopened "${t.title}"`, icon: "task", links: [{ kind: "task", id: t.id }] });
     return { summary: `Reopened "${t.title}".`, ref: { kind: "task", id: t.id } };
   },
@@ -178,7 +191,7 @@ const handlers: { [K in CommandType]: Handler<K> } = {
     const m = must(s.messages.find((x) => x.id === cmd.messageId), "That message");
     m.thread.push({ id: newId("th"), from: "shalin", body: cmd.body, at: ctx.now.toISOString(), simulated: true });
     m.status = "replied";
-    m.draft = undefined;
+    if (m.draft?.body === cmd.body) m.draft = undefined; // keep a newer, different draft the user has since saved
     resolveNotificationsAbout(s, ctx, { kind: "message", id: m.id });
     log(s, ctx, {
       projectId: m.projectId,
@@ -264,6 +277,8 @@ const handlers: { [K in CommandType]: Handler<K> } = {
   "project.delete": (s, cmd, ctx) => {
     const p = must(s.projects.find((x) => x.id === cmd.projectId), "That project");
     if (p.builtIn) throw new CommandError("Built-in workspaces can be archived but not deleted.");
+    // Resolve alerts about tasks being removed, including notifications owned by another project.
+    for (const t of s.tasks.filter((t) => t.projectId === p.id)) resolveNotificationsAbout(s, ctx, { kind: "task", id: t.id });
     const keep = <T extends { projectId?: ID }>(items: T[]) => items.filter((i) => i.projectId !== p.id);
     s.projects = s.projects.filter((x) => x.id !== p.id);
     s.tasks = keep(s.tasks);

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.0 (28 Nov 2026)
+
+- **Data safety.** A transient read error (antivirus, file locking) can no longer overwrite your saved data with the demo seed — Alfred retries, and if it still can't read the file it stops rather than resetting it.
+- **The assistant is more careful.** It ignores plain "not"/"never" negations and status-check questions ("can you check if…?"); completing a task by project name stays in that project; "add a task to call the solicitor without delay" works again; "increase the rate by £20" adjusts the price rather than setting it to £20; "managing agent" picks the right person; project names now match whole words (an "AI" project no longer grabs "email" tasks); and "what HMRC meetings today?" stays within HMRC.
+- **Edits and alerts.** Undo (and reopening) restores a task's alert; deleting a project clears alerts for the tasks it removes; sending a reply keeps a newer draft you've since saved; and the pricing field no longer turns 89.5 into 895.
+- **Fewer state glitches.** Assistant replies no longer overwrite a change made at the same moment, and a failed save can no longer leave an un-saved change on screen.
+
 ## 1.7.0 (28 Nov 2026)
 
 - **The assistant is more careful.** It no longer acts on negated instructions ("don't mark…", "I haven't finished…"), completes the task in the project you name, keeps "next week" to next week only, and reads "add … to my task list" with the right title.

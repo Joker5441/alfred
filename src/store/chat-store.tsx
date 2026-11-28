@@ -43,7 +43,7 @@ let counter = 0;
 const localId = (p: string) => `${p}-${Date.now().toString(36)}-${(counter += 1)}`;
 
 export function ChatProvider({ children }: { children: React.ReactNode }) {
-  const { state, replaceState, dispatch } = useAlfred();
+  const { state, syncFromServer, dispatch } = useAlfred();
   const router = useRouter();
   const pathname = usePathname();
   const speech = useSpeechSynthesis();
@@ -111,7 +111,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         ]);
         const data = (await res.json()) as { ok: boolean; reply?: AssistantReply; state?: typeof state; error?: string };
         if (!data.ok || !data.reply) throw new Error(data.error ?? "No reply");
-        if (data.state) replaceState(data.state);
+        if (data.state) await syncFromServer(); // re-read authoritative state so a concurrent edit isn't overwritten
         const reply = data.reply;
         const assistantMessage: ChatMessage = {
           id: localId("a"),
@@ -136,7 +136,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         setThinking(false);
       }
     },
-    [pathname, replaceState, router, speech, voice.autoSpeak, voice.rate, voice.voiceName],
+    [pathname, syncFromServer, router, speech, voice.autoSpeak, voice.rate, voice.voiceName],
   );
 
   const resolveProposal = React.useCallback(

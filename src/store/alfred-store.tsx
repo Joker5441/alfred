@@ -33,6 +33,7 @@ interface AlfredStore {
   saving: boolean;
   dispatch: (command: Command, options?: DispatchOptions) => Promise<CommandResult | undefined>;
   replaceState: (next: AlfredState) => void;
+  syncFromServer: () => Promise<void>;
   resetDemo: () => Promise<void>;
 }
 
@@ -57,6 +58,7 @@ export function AlfredProvider({ initialState, serverNow, children }: { initialS
   const seqRef = React.useRef(0);
   const appliedSeqRef = React.useRef(0);
   const inFlightRef = React.useRef(0);
+  const confirmedRef = React.useRef(initialState);
   React.useEffect(() => {
     stateRef.current = state;
   }, [state]);
@@ -97,6 +99,7 @@ export function AlfredProvider({ initialState, serverNow, children }: { initialS
         // Ignore a response that an even newer dispatch has already superseded, so stale data can't reappear.
         if (seq >= appliedSeqRef.current) {
           appliedSeqRef.current = seq;
+          confirmedRef.current = data.state;
           stateRef.current = data.state;
           setState(data.state);
         }
@@ -110,10 +113,11 @@ export function AlfredProvider({ initialState, serverNow, children }: { initialS
         }
         return result;
       } catch (error) {
+        // Roll back to the last server-confirmed state, not the optimistic snapshot, so a failed save can't keep another command's un-saved change.
         if (seq >= appliedSeqRef.current) {
           appliedSeqRef.current = seq;
-          stateRef.current = before;
-          setState(before);
+          stateRef.current = confirmedRef.current;
+          setState(confirmedRef.current);
         }
         toast.error(error instanceof Error ? error.message : "Saving failed. Your change was undone.");
         return undefined;
@@ -144,9 +148,25 @@ export function AlfredProvider({ initialState, serverNow, children }: { initialS
     }
   }, [router]);
 
+  // Re-read the authoritative server state (used after an assistant action, so a concurrent edit isn't clobbered).
+  const syncFromServer = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/state");
+      if (!res.ok) return;
+      const data = (await res.json()) as { state?: AlfredState };
+      if (!data.state) return;
+      appliedSeqRef.current = ++seqRef.current;
+      confirmedRef.current = data.state;
+      stateRef.current = data.state;
+      setState(data.state);
+    } catch {
+      /* keep the current state if the refresh fails */
+    }
+  }, []);
+
   const value = React.useMemo<AlfredStore>(
-    () => ({ state, scoped, excluded, now, saving, dispatch, replaceState: setState, resetDemo }),
-    [state, scoped, excluded, now, saving, dispatch, resetDemo],
+    () => ({ state, scoped, excluded, now, saving, dispatch, replaceState: setState, syncFromServer, resetDemo }),
+    [state, scoped, excluded, now, saving, dispatch, syncFromServer, resetDemo],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

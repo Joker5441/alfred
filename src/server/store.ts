@@ -32,10 +32,17 @@ function serialise<T>(fn: () => Promise<T>): Promise<T> {
 
 async function readFile(): Promise<AlfredState | undefined> {
   let raw: string;
-  try {
-    raw = await fs.readFile(DATA_FILE, "utf8");
-  } catch {
-    return undefined;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      raw = await fs.readFile(DATA_FILE, "utf8");
+      break;
+    } catch (error) {
+      // No data file yet → first run, so the caller seeds it.
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      // A transient read error (antivirus, file locking) must NOT cause a re-seed that overwrites good data.
+      if (attempt >= 5) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 50 * attempt));
+    }
   }
   try {
     return JSON.parse(raw) as AlfredState;

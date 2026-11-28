@@ -172,3 +172,23 @@ describe("audit fixes", () => {
     expect(h.state.tasks.find((t) => t.id === "t-air-confirm")).toBeUndefined();
   });
 });
+
+describe("v1.8.0 fixes", () => {
+  it("reopening a completed task restores its alert (retest 7)", () => {
+    const h = harness();
+    h.exec({ type: "task.complete", taskId: "t-air-confirm" });
+    expect(h.state.notifications.find((n) => n.id === "nt-air-cleaner")?.status).toBe("resolved");
+    h.exec({ type: "task.reopen", taskId: "t-air-confirm" });
+    expect(h.state.notifications.find((n) => n.id === "nt-air-cleaner")?.status).toBe("open");
+  });
+
+  it("deleting a project resolves alerts for the tasks it removes (add 5)", () => {
+    const h = harness();
+    const proj = h.exec({ type: "project.create", name: "Temporary", template: "general" });
+    const pid = proj.ref!.id;
+    h.exec({ type: "task.update", taskId: "t-air-confirm", patch: { projectId: pid } });
+    h.exec({ type: "project.delete", projectId: pid });
+    expect(h.state.tasks.find((t) => t.id === "t-air-confirm")).toBeUndefined();
+    expect(h.state.notifications.find((n) => n.id === "nt-air-cleaner")?.status).toBe("resolved");
+  });
+});

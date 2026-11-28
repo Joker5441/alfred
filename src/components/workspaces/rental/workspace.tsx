@@ -303,8 +303,8 @@ function Pricing({ property }: { property: Property }) {
     };
   });
   const propose = () => {
-    const wd = Number(weekday);
-    const we = Number(weekend);
+    const wd = Math.round(Number(weekday));
+    const we = Math.round(Number(weekend));
     if (!wd || !we) return;
     void dispatch(
       {
@@ -345,11 +345,11 @@ function Pricing({ property }: { property: Property }) {
           >
             <div>
               <Label htmlFor="wd">Weekday (£)</Label>
-              <Input id="wd" inputMode="numeric" value={weekday} onChange={(e) => setWeekday(e.target.value.replace(/\D/g, ""))} />
+              <Input id="wd" inputMode="decimal" value={weekday} onChange={(e) => setWeekday(e.target.value.replace(/[^\d.]/g, ""))} />
             </div>
             <div>
               <Label htmlFor="we">Weekend (£)</Label>
-              <Input id="we" inputMode="numeric" value={weekend} onChange={(e) => setWeekend(e.target.value.replace(/\D/g, ""))} />
+              <Input id="we" inputMode="decimal" value={weekend} onChange={(e) => setWeekend(e.target.value.replace(/[^\d.]/g, ""))} />
             </div>
             <p className="text-[12px] text-muted sm:col-span-2">Cleaning fee {fmtMoney(property.cleaningFee)} · minimum stay {property.minNights} nights</p>
             <Button type="submit" variant="secondary" className="sm:col-span-2" disabled={Number(weekday) === property.weekdayRate && Number(weekend) === property.weekendRate}>

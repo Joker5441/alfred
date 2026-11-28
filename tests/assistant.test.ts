@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { matchContact, matchProject } from "@/core/assistant/mock/nlp";
 import { checkAvailability, weekendStay } from "@/core/queries";
 import { addDaysISO, toISODate } from "@/core/dates";
+import { buildSeedState } from "@/mock-data";
 import { harness, MONDAY, SATURDAY, SUNDAY } from "./helpers";
 
 describe("Alfred demo assistant: answers come from the data", () => {
@@ -273,5 +275,67 @@ describe("Alfred demo assistant: audit fixes", () => {
     expect(r.intent).toBe("create_task");
     expect(h.state.tasks.some((t) => /^call tom$/i.test(t.title))).toBe(true);
     expect(h.state.tasks.some((t) => t.title === "List")).toBe(false);
+  });
+});
+
+describe("Alfred demo assistant: v1.8.0 fixes", () => {
+  it("ignores a plain-'not' negative statement (retest 1)", async () => {
+    const h = harness();
+    const r = await h.ask("I am not finished with the slides");
+    expect(r.intent).not.toBe("complete_task");
+    expect(h.state.tasks.find((t) => t.id === "t-hmrc-slides")?.status).not.toBe("done");
+  });
+
+  it("treats a status-check question as a question, not a completion (retest 2)", async () => {
+    const h = harness();
+    const r = await h.ask("Can you check if the cleaning task is complete?");
+    expect(r.intent).not.toBe("complete_task");
+    expect(h.state.tasks.find((t) => t.id === "t-air-confirm")?.status).toBe("todo");
+  });
+
+  it("creates a task whose text contains 'without' or 'never' (retest 6 regression)", async () => {
+    const h = harness();
+    const r1 = await h.ask("Create a task to call the solicitor without delay");
+    expect(r1.intent).toBe("create_task");
+    expect(h.state.tasks.some((t) => /call the solicitor without delay/i.test(t.title))).toBe(true);
+    const r2 = await h.ask("Create a task called Never forget passport renewal");
+    expect(r2.intent).toBe("create_task");
+    expect(h.state.tasks.some((t) => /never forget passport renewal/i.test(t.title))).toBe(true);
+  });
+
+  it("does not complete a same-named task in another project (retest 3)", async () => {
+    const h = harness();
+    const personal = h.exec({ type: "task.create", projectId: "personal", title: "Check invoice", dueDate: toISODate(MONDAY) });
+    await h.ask("Mark the HMRC Check invoice task as done");
+    expect(h.state.tasks.find((t) => t.id === personal.ref!.id)?.status).toBe("todo");
+  });
+
+  it("treats 'increase by £20' as a relative change (add 2)", async () => {
+    const h = harness();
+    const before = h.state.properties[0].weekendRate;
+    const r = await h.ask("Increase the weekend rate by £20");
+    expect(r.proposal?.command).toMatchObject({ type: "airbnb.setRates", weekendRate: before + 20 });
+  });
+
+  it("routes 'managing agent' to Crestway, not the estate agent (add 3)", () => {
+    const s = buildSeedState(MONDAY);
+    expect(matchContact("draft a reply to the managing agent", s)?.id).toBe("c-crestway");
+    expect(matchContact("reply to the estate agent", s)?.id).toBe("c-hannah");
+  });
+
+  it("matches project names by whole words, not substrings (add 6)", () => {
+    const s = buildSeedState(MONDAY);
+    const base = s.projects.find((p) => p.id === "personal")!;
+    const withAi = { ...s, projects: [...s.projects, { ...base, id: "ai", name: "AI", shortName: "AI", builtIn: false, professional: false, status: "active" as const }] };
+    expect(matchProject("create a task to email hannah", withAi)?.id).not.toBe("ai");
+    expect(matchProject("add this to the AI project", withAi)?.id).toBe("ai");
+  });
+
+  it("project-specific calendar questions exclude other projects (add 7)", async () => {
+    const h = harness();
+    const r = await h.ask("What HMRC meetings do I have today?");
+    expect(r.intent).toBe("schedule");
+    expect(r.text.toLowerCase()).not.toContain("dinner");
+    expect(r.text.toLowerCase()).not.toContain("hannah reid");
   });
 });

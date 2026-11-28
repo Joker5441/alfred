@@ -116,14 +116,21 @@ function excludedMention(ctx: IntentContext): Project | undefined {
  */
 export function isQuestion(c: Pick<IntentContext, "text" | "norm">): boolean {
   const n = c.norm.replace(/^(please |ok |okay |hey )+/, "");
-  if (/^(can|could|would|will) you (tell|let) me\b/.test(n)) return true;
+  if (/^(can|could|would|will) you (tell|let me|check|see|confirm|find out|look up|show me)\b/.test(n)) return true;
+  if (/\b(check|see|confirm|find out|know|tell me) (if|whether)\b/.test(n)) return true;
   if (/^(can|could|would|will) you\b/.test(n)) return false;
   return /\?\s*$/.test(c.text) || /^(have|has|had|did|do|does|is|are|was|were|am|what|what's|whats|when|where|which|who|whose|why|how|any)\b/.test(n);
 }
 
-/** True when the sentence negates the action ("don't…", "I haven't finished…"), so a mutating intent must not fire. */
-export function isNegatedCommand(norm: string): boolean {
-  return /\b(don'?t|do not|doesn'?t|does not|didn'?t|did not|haven'?t|have not|hasn'?t|has not|hadn'?t|had not|won'?t|will not|never|without|no need)\b/.test(norm);
+/**
+ * True when the sentence negates completing something ("don't mark…", "I haven't
+ * finished", "I'm not finished", "not done yet"), so a completion must not fire.
+ * Scoped to completion: bare "not" counts here, but task *content* is checked
+ * separately (so "a task to call without delay" is not treated as a negation).
+ */
+export function negatesCompletion(norm: string): boolean {
+  if (/\bnot\b|\bnever\b|\bno need\b|\bno longer\b/.test(norm)) return true;
+  return /\b(don'?t|doesn'?t|didn'?t|won'?t|can'?t|cannot|couldn'?t|wouldn'?t|shouldn'?t|haven'?t|hasn'?t|hadn'?t|isn'?t|aren'?t|wasn'?t|weren'?t)\b/.test(norm);
 }
 
 /** True when the sentence clearly concerns a different project than `projectId`. */
@@ -285,7 +292,7 @@ export const INTENTS: Intent[] = [
     examples: ["Create a task to follow up with the estate agent", "Remind me to call Tom tomorrow"],
     match: (c) =>
       !isQuestion(c) &&
-      !isNegatedCommand(c.norm) &&
+      !/^(please |can you |could you |will you )*(don'?t|do not|never|no need to)\b/.test(c.norm) &&
       (/\b(create|add|make|set|new|put)\b.{0,20}\b(task|to-?do|reminder|action)\b/.test(c.norm) || /\bremind me to\b/.test(c.norm) || /\badd .+ to my (to-?do|task) list\b/.test(c.norm)),
     run: (c) => {
       const m =
@@ -326,7 +333,7 @@ export const INTENTS: Intent[] = [
     examples: ["Mark the cleaning task as complete", "I've finished the slides"],
     match: (c) =>
       !isQuestion(c) &&
-      !isNegatedCommand(c.norm) &&
+      !negatesCompletion(c.norm) &&
       /\b(mark|tick|check off|cross off|complete|finish(ed)?|done with|i'?ve done|i have done|i'?ve finished|i have finished)\b/.test(c.norm) &&
       !/\b(create|add|new)\b.*\btask\b/.test(c.norm) &&
       !/\bproject\b/.test(c.norm),
@@ -339,12 +346,11 @@ export const INTENTS: Intent[] = [
       if (excluded) return excludedReply(excluded);
       let ranked = rankTasks(description, openTasks(S(c)));
       const namedProject = matchProject(c.norm, S(c));
-      if (namedProject) {
-        const inNamed = ranked.filter((r) => r.task.projectId === namedProject.id);
-        if (inNamed.length) ranked = inNamed;
-      }
+      // When a project is named, stay within it — never fall back to a same-named task elsewhere.
+      if (namedProject) ranked = ranked.filter((r) => r.task.projectId === namedProject.id);
       if (!ranked.length || ranked[0].score < 2) {
-        return reply("complete_task", `I couldn't find an open task matching "${description || c.text}". Could you give me a few words from its title?`, {
+        const scope = namedProject ? ` in ${namedProject.shortName}` : "";
+        return reply("complete_task", `I couldn't find an open task matching "${description || c.text}"${scope}. Could you give me a few words from its title?`, {
           blocks: [{ type: "links", links: [{ label: "Open your tasks", href: "/tasks" }] }],
         });
       }
@@ -508,6 +514,10 @@ export const INTENTS: Intent[] = [
           suggestions: [`Change the weekend rate to £${property.weekendRate + 10}`, `Set the price to £${property.weekdayRate + 15} for next weekend`],
         });
       }
+      // "increase/lower the rate by £X" adjusts the current price; otherwise the amount is the new price.
+      const relative = /\bby\b/.test(c.norm) && /\b(increase|raise|put up|bump|lower|reduce|drop|cut|decrease)\b/.test(c.norm);
+      const sign = /\b(lower|reduce|drop|cut|decrease|down)\b/.test(c.norm) ? -1 : 1;
+      const applyTo = (base: number) => (relative ? Math.max(1, base + sign * amount) : amount);
       let command: Command;
       let title: string;
       if (when) {
@@ -517,11 +527,13 @@ export const INTENTS: Intent[] = [
         command = { type: "airbnb.setPriceOverride", propertyId: property.id, start: stay.checkIn, end: lastNight, rate: amount, reason: `Set by Shalin via Alfred` };
         title = `Set ${fmtMoney(amount)}/night for ${fmtRange(stay.checkIn, lastNight)}`;
       } else if (/weekday|weeknight|week night/.test(c.norm)) {
-        command = { type: "airbnb.setRates", propertyId: property.id, weekdayRate: amount };
-        title = `Change the weekday rate: ${fmtMoney(property.weekdayRate)} → ${fmtMoney(amount)}`;
+        const rate = applyTo(property.weekdayRate);
+        command = { type: "airbnb.setRates", propertyId: property.id, weekdayRate: rate };
+        title = `Change the weekday rate: ${fmtMoney(property.weekdayRate)} → ${fmtMoney(rate)}`;
       } else {
-        command = { type: "airbnb.setRates", propertyId: property.id, weekendRate: amount };
-        title = `Change the weekend rate: ${fmtMoney(property.weekendRate)} → ${fmtMoney(amount)}`;
+        const rate = applyTo(property.weekendRate);
+        command = { type: "airbnb.setRates", propertyId: property.id, weekendRate: rate };
+        title = `Change the weekend rate: ${fmtMoney(property.weekendRate)} → ${fmtMoney(rate)}`;
       }
       return reply("airbnb_price", `${current} Here's the change. Price changes need your approval, so you can confirm now or add it to the Approvals queue.`, {
         proposal: {
@@ -869,13 +881,15 @@ export const INTENTS: Intent[] = [
     run: (c) => {
       const excluded = excludedMention(c);
       if (excluded) return excludedReply(excluded);
+      const proj = matchProject(c.norm, S(c));
+      const inScope = (e: { projectId?: string }) => !proj || e.projectId === proj.id;
       const upcomingMeetings = /\bupcoming|next few days|coming up|this week\b/.test(c.norm) && /\bmeetings?\b/.test(c.norm);
       const when = parseWhen(c.norm, c.today);
       if (upcomingMeetings || (when?.kind === "range" && /meeting/.test(c.norm))) {
         const start = when?.kind === "range" ? when.start : c.today;
         const end = when?.kind === "range" ? when.end : addDaysISO(c.today, 7);
-        const items = itemsBetween(S(c), start, end).filter((e) => ["meeting", "call"].includes(e.kind) && new Date(e.end) > c.deps.now && !/stand-up/i.test(e.title));
-        const standups = itemsBetween(S(c), start, end).filter((e) => /stand-up/i.test(e.title) && new Date(e.end) > c.deps.now).length;
+        const items = itemsBetween(S(c), start, end).filter((e) => ["meeting", "call"].includes(e.kind) && new Date(e.end) > c.deps.now && !/stand-up/i.test(e.title) && inScope(e));
+        const standups = itemsBetween(S(c), start, end).filter((e) => /stand-up/i.test(e.title) && new Date(e.end) > c.deps.now && inScope(e)).length;
         return reply(
           "schedule",
           items.length
@@ -887,7 +901,7 @@ export const INTENTS: Intent[] = [
       if (when?.kind === "range" || when?.kind === "weekend") {
         const start = when.kind === "weekend" ? when.sat : when.start;
         const end = when.kind === "weekend" ? addDaysISO(when.sat, 1) : when.end;
-        const items = itemsBetween(S(c), start, end).filter((e) => isCommitment(e) || e.kind === "deadline");
+        const items = itemsBetween(S(c), start, end).filter((e) => (isCommitment(e) || e.kind === "deadline") && inScope(e));
         return reply(
           "schedule",
           items.length
@@ -898,7 +912,8 @@ export const INTENTS: Intent[] = [
       }
       const day = when?.kind === "day" ? when.date : c.today;
       const isToday = day === c.today;
-      const items = itemsOnDay(S(c), day).filter((e) => isCommitment(e) || e.kind === "cleaning" || e.kind === "focus");
+      const wantsMeetings = /\bmeetings?\b/.test(c.norm) && !!proj;
+      const items = itemsOnDay(S(c), day).filter((e) => (isCommitment(e) || e.kind === "cleaning" || e.kind === "focus") && inScope(e) && (!wantsMeetings || ["meeting", "call", "shoot"].includes(e.kind)));
       const remaining = isToday ? items.filter((e) => new Date(e.end) > c.deps.now) : items;
       const done = isToday ? items.length - remaining.length : 0;
       const label = isToday ? "today" : fmtDayInSentence(day, c.deps.now);
