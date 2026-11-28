@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkAvailability, weekendStay } from "@/core/queries";
-import { toISODate } from "@/core/dates";
+import { addDaysISO, toISODate } from "@/core/dates";
 import { harness, MONDAY, SATURDAY, SUNDAY } from "./helpers";
 
 describe("Alfred demo assistant: answers come from the data", () => {
@@ -233,5 +233,45 @@ describe("Alfred demo assistant: review fixes", () => {
     h.state = { ...h.state, contacts: [...h.state.contacts, { id: "c-mum", name: "(Mum)+ Lee", role: "Family", organisation: "Family", projectIds: ["personal"], kind: "personal" }] };
     const r = await h.ask("What should I prioritise?");
     expect(r.intent).toBe("priorities");
+  });
+});
+
+describe("Alfred demo assistant: audit fixes", () => {
+  it("does not complete a task from a negated statement (finding 1)", async () => {
+    const h = harness();
+    const r = await h.ask("I haven't finished the slides");
+    expect(r.intent).not.toBe("complete_task");
+    expect(h.state.tasks.find((t) => t.id === "t-hmrc-slides")?.status).not.toBe("done");
+  });
+
+  it("ignores \"don't mark … complete\" (finding 1)", async () => {
+    const h = harness();
+    const r = await h.ask("Don't mark the Maria confirmation complete");
+    expect(r.intent).not.toBe("complete_task");
+    expect(h.state.tasks.find((t) => t.id === "t-air-confirm")?.status).toBe("todo");
+  });
+
+  it("completes the task in the named project (finding 5)", async () => {
+    const h = harness();
+    const personal = h.exec({ type: "task.create", projectId: "personal", title: "Check invoice", dueDate: toISODate(MONDAY) });
+    const hmrc = h.exec({ type: "task.create", projectId: "hmrc", title: "Check invoice", dueDate: addDaysISO(toISODate(MONDAY), 1) });
+    await h.ask("Mark the HMRC Check invoice task as done");
+    expect(h.state.tasks.find((t) => t.id === hmrc.ref!.id)?.status).toBe("done");
+    expect(h.state.tasks.find((t) => t.id === personal.ref!.id)?.status).toBe("todo");
+  });
+
+  it("next week's meetings exclude this week (finding 7)", async () => {
+    const h = harness();
+    const r = await h.ask("What meetings do I have next week?");
+    expect(r.intent).toBe("schedule");
+    expect(r.text.toLowerCase()).not.toContain("requirements review");
+  });
+
+  it("adds the stated task, not \"List\", from an add-to-list phrasing (finding 8)", async () => {
+    const h = harness();
+    const r = await h.ask("Add call Tom to my task list");
+    expect(r.intent).toBe("create_task");
+    expect(h.state.tasks.some((t) => /^call tom$/i.test(t.title))).toBe(true);
+    expect(h.state.tasks.some((t) => t.title === "List")).toBe(false);
   });
 });

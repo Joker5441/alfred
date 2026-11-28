@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildBriefing } from "@/core/briefing";
+import { addDaysISO, toISODate } from "@/core/dates";
 import { CommandError, executeCommand } from "@/core/commands";
 import { findEntity } from "@/core/queries";
 import { scopeState } from "@/core/privacy";
@@ -141,5 +142,33 @@ describe("rolling dates", () => {
     expect(before).toBe("2026-10-26");
     expect(after).toBe("2026-10-29");
     expect(rolled.meta.anchorDate).toBe("2026-10-29");
+  });
+});
+
+describe("audit fixes", () => {
+  it("a one-night price override keeps the rest of an existing range (finding 3)", () => {
+    const h = harness();
+    const propertyId = h.state.properties[0].id;
+    const d = (n: number) => addDaysISO(toISODate(MONDAY), n);
+    h.exec({ type: "airbnb.setPriceOverride", propertyId, start: d(40), end: d(42), rate: 210, reason: "Conference" });
+    h.exec({ type: "airbnb.setPriceOverride", propertyId, start: d(41), end: d(41), rate: 160, reason: "Midweek" });
+    const overrides = h.state.properties[0].priceOverrides;
+    const rateOn = (day: string) => overrides.find((o) => o.start <= day && day <= o.end)?.rate;
+    expect(rateOn(d(40))).toBe(210);
+    expect(rateOn(d(41))).toBe(160);
+    expect(rateOn(d(42))).toBe(210);
+  });
+
+  it("setting a task to done via task.update resolves its notification (finding 6)", () => {
+    const h = harness();
+    h.exec({ type: "task.update", taskId: "t-air-confirm", patch: { status: "done" } });
+    expect(h.state.notifications.find((n) => n.id === "nt-air-cleaner")?.status).toBe("resolved");
+  });
+
+  it("deleting a task resolves its notification (finding 11)", () => {
+    const h = harness();
+    h.exec({ type: "task.delete", taskId: "t-air-confirm" });
+    expect(h.state.notifications.find((n) => n.id === "nt-air-cleaner")?.status).toBe("resolved");
+    expect(h.state.tasks.find((t) => t.id === "t-air-confirm")).toBeUndefined();
   });
 });

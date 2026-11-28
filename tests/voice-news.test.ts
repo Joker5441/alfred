@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseRss } from "@/server/news";
+import { BUILTIN_DEFAULTS } from "@/server/secrets";
 import { buildSttRequest, sttConfig, sttStatus } from "@/server/stt";
 import { buildTtsRequest, ttsConfig, ttsStatus } from "@/server/tts";
 
@@ -57,5 +58,19 @@ describe("speech-to-text (no paid calls)", () => {
     expect(form.get("model_id")).toBe("scribe_v1");
     expect(form.get("file")).toBeInstanceOf(Blob);
     expect(sttStatus({ ELEVENLABS_API_KEY: "x" })).toMatchObject({ available: true, provider: "ElevenLabs" });
+  });
+});
+
+describe("voice provider selection (finding 10)", () => {
+  it("a user's OpenAI key beats the built-in ElevenLabs default", () => {
+    expect(ttsConfig({ ELEVENLABS_API_KEY: BUILTIN_DEFAULTS.ELEVENLABS_API_KEY, OPENAI_API_KEY: "sk-user" })?.provider).toBe("openai");
+  });
+
+  it("a user's own ElevenLabs key still wins over OpenAI", () => {
+    expect(ttsConfig({ ELEVENLABS_API_KEY: "user-eleven", OPENAI_API_KEY: "sk-user" })?.provider).toBe("elevenlabs");
+  });
+
+  it("falls back to the built-in ElevenLabs default when nothing else is set", () => {
+    expect(ttsConfig({ ELEVENLABS_API_KEY: BUILTIN_DEFAULTS.ELEVENLABS_API_KEY })?.provider).toBe("elevenlabs");
   });
 });

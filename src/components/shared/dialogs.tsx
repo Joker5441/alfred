@@ -9,6 +9,7 @@ import { Dialog, DialogContent } from "@/components/ui/overlays";
 import { Input, Label, Select, Textarea } from "@/components/ui/primitives";
 import { toISODate } from "@/core/dates";
 import { fmtLongDate, fmtTime } from "@/core/format";
+import { isProjectIncluded } from "@/core/privacy";
 import { calendarItems, projectById } from "@/core/queries";
 import type { Priority, TaskStatus } from "@/core/types";
 import { useAlfred } from "@/store/alfred-store";
@@ -101,8 +102,10 @@ function TaskForm({
 function TaskDetailDialog() {
   const { state, dispatch } = useAlfred();
   const { taskId, openTask } = useUi();
-  const task = state.tasks.find((t) => t.id === taskId);
-  const project = projectById(state, task?.projectId);
+  const found = state.tasks.find((t) => t.id === taskId);
+  const project = found ? projectById(state, found.projectId) : undefined;
+  // Respect privacy scoping: a task from an excluded project must not open via a deep link.
+  const task = found && project && isProjectIncluded(state.settings, project) ? found : undefined;
   return (
     <Dialog open={!!task} onOpenChange={(o) => !o && openTask(null)}>
       {task && (

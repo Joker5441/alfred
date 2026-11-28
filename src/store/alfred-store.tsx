@@ -54,6 +54,9 @@ export function AlfredProvider({ initialState, serverNow, children }: { initialS
   const [saving, setSaving] = React.useState(false);
   const stateRef = React.useRef(state);
   const dispatchRef = React.useRef<AlfredStore["dispatch"] | null>(null);
+  const seqRef = React.useRef(0);
+  const appliedSeqRef = React.useRef(0);
+  const inFlightRef = React.useRef(0);
   React.useEffect(() => {
     stateRef.current = state;
   }, [state]);
@@ -80,6 +83,8 @@ export function AlfredProvider({ initialState, serverNow, children }: { initialS
       }
       stateRef.current = optimistic.state;
       setState(optimistic.state);
+      const seq = ++seqRef.current;
+      inFlightRef.current += 1;
       setSaving(true);
       try {
         const res = await fetch("/api/commands", {
@@ -89,8 +94,12 @@ export function AlfredProvider({ initialState, serverNow, children }: { initialS
         });
         const data = (await res.json()) as { ok: boolean; state?: AlfredState; result?: CommandResult; error?: string };
         if (!data.ok || !data.state) throw new Error(data.error ?? "Saving failed");
-        stateRef.current = data.state;
-        setState(data.state);
+        // Ignore a response that an even newer dispatch has already superseded, so stale data can't reappear.
+        if (seq >= appliedSeqRef.current) {
+          appliedSeqRef.current = seq;
+          stateRef.current = data.state;
+          setState(data.state);
+        }
         const result = data.result ?? optimistic.result;
         if (options.toast !== false) {
           const undo = result.undo;
@@ -101,12 +110,19 @@ export function AlfredProvider({ initialState, serverNow, children }: { initialS
         }
         return result;
       } catch (error) {
-        stateRef.current = before;
-        setState(before);
+        if (seq >= appliedSeqRef.current) {
+          appliedSeqRef.current = seq;
+          stateRef.current = before;
+          setState(before);
+        }
         toast.error(error instanceof Error ? error.message : "Saving failed. Your change was undone.");
         return undefined;
       } finally {
-        setSaving(false);
+        inFlightRef.current -= 1;
+        if (inFlightRef.current <= 0) {
+          inFlightRef.current = 0;
+          setSaving(false);
+        }
       }
     },
     [],

@@ -61,6 +61,7 @@ export function useSpeechRecognition(onFinal: (text: string) => void) {
     () => false,
   );
   const [elevenReady, setElevenReady] = React.useState(false);
+  const [elevenFailed, setElevenFailed] = React.useState(false);
   const [listening, setListening] = React.useState(false);
   const [transcribing, setTranscribing] = React.useState(false);
   const [interim, setInterim] = React.useState("");
@@ -86,7 +87,7 @@ export function useSpeechRecognition(onFinal: (text: string) => void) {
     };
   }, []);
 
-  const useEleven = elevenReady && canRecord;
+  const useEleven = elevenReady && canRecord && !elevenFailed;
 
   // Browser Web Speech API: live transcription, no server round-trip.
   const startBrowser = React.useCallback(() => {
@@ -170,7 +171,13 @@ export function useSpeechRecognition(onFinal: (text: string) => void) {
           if (text) finalRef.current(text);
           else setError("I didn't catch that. Try again.");
         } catch {
-          setError("Transcription failed. Please try again, or type instead.");
+          if (getRecognition()) {
+            // Fall back to the browser's recogniser for the next attempt.
+            setElevenFailed(true);
+            setError("The voice service didn't respond, so I've switched to your browser's voice input. Tap the mic to try again.");
+          } else {
+            setError("Transcription failed. Please try again, or type instead.");
+          }
         } finally {
           setTranscribing(false);
           setListening(false);

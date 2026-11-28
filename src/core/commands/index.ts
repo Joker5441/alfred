@@ -104,6 +104,7 @@ const handlers: { [K in CommandType]: Handler<K> } = {
     if (dueDate !== undefined) t.dueDate = dueDate ?? undefined;
     if (cmd.patch.status === "done" && !t.completedAt) t.completedAt = ctx.now.toISOString();
     if (cmd.patch.status && cmd.patch.status !== "done") t.completedAt = undefined;
+    if (cmd.patch.status === "done") resolveNotificationsAbout(s, ctx, { kind: "task", id: t.id });
     log(s, ctx, { projectId: t.projectId, summary: `${who(ctx)} updated "${t.title}"`, icon: "task", links: [{ kind: "task", id: t.id }] });
     return { summary: `Updated "${t.title}".`, ref: { kind: "task", id: t.id } };
   },
@@ -124,6 +125,7 @@ const handlers: { [K in CommandType]: Handler<K> } = {
   },
   "task.delete": (s, cmd, ctx) => {
     const t = must(s.tasks.find((x) => x.id === cmd.taskId), "That task");
+    resolveNotificationsAbout(s, ctx, { kind: "task", id: t.id });
     s.tasks = s.tasks.filter((x) => x.id !== t.id);
     log(s, ctx, { projectId: t.projectId, summary: `${who(ctx)} deleted the task "${t.title}"`, icon: "task", links: [] });
     return { summary: `Deleted "${t.title}".` };
@@ -387,9 +389,18 @@ const handlers: { [K in CommandType]: Handler<K> } = {
     const p = must(s.properties.find((x) => x.id === cmd.propertyId), "That property");
     if (cmd.end < cmd.start) throw new CommandError("The end date must be on or after the start date.");
     if (cmd.start < toISODate(ctx.now)) throw new CommandError("Custom prices can only be set from today onwards.");
-    p.priceOverrides = p.priceOverrides.filter((o) => o.end < cmd.start || o.start > cmd.end);
-    const id = newId("po");
-    p.priceOverrides.push({ id, start: cmd.start, end: cmd.end, rate: cmd.rate, reason: cmd.reason });
+    // Replace only the overlapping nights, preserving the rest of any existing range at its original rate.
+    const kept: typeof p.priceOverrides = [];
+    for (const o of p.priceOverrides) {
+      if (o.end < cmd.start || o.start > cmd.end) {
+        kept.push(o);
+        continue;
+      }
+      if (o.start < cmd.start) kept.push({ ...o, id: newId("po"), end: addDaysISO(cmd.start, -1) });
+      if (o.end > cmd.end) kept.push({ ...o, id: newId("po"), start: addDaysISO(cmd.end, 1) });
+    }
+    kept.push({ id: newId("po"), start: cmd.start, end: cmd.end, rate: cmd.rate, reason: cmd.reason });
+    p.priceOverrides = kept;
     log(s, ctx, { projectId: p.projectId, summary: `Set ${fmtMoney(cmd.rate)}/night for ${fmtRange(cmd.start, cmd.end)} (demo only)`, icon: "booking", links: [], simulated: true });
     return { summary: `Nightly price set to ${fmtMoney(cmd.rate)} for ${fmtRange(cmd.start, cmd.end)} in the demo. Nothing was changed on Airbnb.`, simulated: true };
   },

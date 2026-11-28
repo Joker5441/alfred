@@ -17,12 +17,16 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const refused = rejectUnsafeRequest(request, { json: true });
   if (refused) return refused;
-  let body: AssistantRequest;
+  let parsed: unknown;
   try {
-    body = await request.json();
+    parsed = await request.json();
   } catch {
     return Response.json({ ok: false, error: "Request body must be JSON." }, { status: 400 });
   }
+  if (typeof parsed !== "object" || parsed === null) {
+    return Response.json({ ok: false, error: "Request body must be a JSON object." }, { status: 400 });
+  }
+  const body = parsed as AssistantRequest;
   if (typeof body.message !== "string" || body.message.length > 2000) {
     return Response.json({ ok: false, error: "Please send a message under 2,000 characters." }, { status: 400 });
   }

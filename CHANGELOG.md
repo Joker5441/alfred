@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 (28 Nov 2026)
+
+- **The assistant is more careful.** It no longer acts on negated instructions ("don't mark…", "I haven't finished…"), completes the task in the project you name, keeps "next week" to next week only, and reads "add … to my task list" with the right title.
+- **Data fixes.** A one-night Airbnb price change now keeps the rest of an existing custom range; completing a task from its edit form (or deleting it) clears its alert; and a task from an excluded project can no longer be opened from a direct link.
+- **Smaller fixes.** Rapid changes no longer briefly show stale data; voice input falls back to the browser if the speech service fails; a saved OpenAI voice key now takes effect over the built-in key; and a malformed assistant request returns a clean error instead of a server error.
+
 ## 1.6.0 (27 Nov 2026)
 
 - **Welcome tour.** A friendly first-run guide introduces Alfred, flags that it's a safe demo, points out the main parts (including clicking into Projects) and Settings, explains API keys in plain English (and that the built-in voice key is temporary), and shows how to connect real services by shaping Alfred with Claude Code. Replay it any time from Settings → Profile & appearance.

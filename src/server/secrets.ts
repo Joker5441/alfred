@@ -46,7 +46,7 @@ const MAX_VALUE_LENGTH = 400;
  * scope (text-to-speech only) — anyone with the app can read it. A key entered in
  * Settings → API keys, or set in .env.local / alfred.env, overrides this.
  */
-const BUILTIN_DEFAULTS: Record<string, string> = {
+export const BUILTIN_DEFAULTS: Record<string, string> = {
   ELEVENLABS_API_KEY: "sk_f1fd9f450cb4991e9cf02ae5d75f8ab02b451051783619dd",
 };
 

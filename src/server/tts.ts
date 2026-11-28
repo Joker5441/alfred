@@ -10,7 +10,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { effectiveEnv } from "./secrets";
+import { BUILTIN_DEFAULTS, effectiveEnv } from "./secrets";
 
 export type TtsProviderId = "elevenlabs" | "openai";
 
@@ -28,12 +28,12 @@ export const ELEVENLABS_VOICES: Record<string, string> = {
 };
 
 export function ttsConfig(env: Record<string, string | undefined> = process.env): TtsConfig | null {
-  if (env.ELEVENLABS_API_KEY) {
-    return { provider: "elevenlabs", apiKey: env.ELEVENLABS_API_KEY, voice: env.ELEVENLABS_VOICE_ID || "JBFqnCBsd6RMkjVDRZzb", model: env.ELEVENLABS_MODEL_ID || "eleven_multilingual_v2" };
-  }
-  if (env.OPENAI_API_KEY) {
-    return { provider: "openai", apiKey: env.OPENAI_API_KEY, voice: env.OPENAI_TTS_VOICE || "fable", model: env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts" };
-  }
+  const elevenLabs = (): TtsConfig => ({ provider: "elevenlabs", apiKey: env.ELEVENLABS_API_KEY!, voice: env.ELEVENLABS_VOICE_ID || "JBFqnCBsd6RMkjVDRZzb", model: env.ELEVENLABS_MODEL_ID || "eleven_multilingual_v2" });
+  const openai = (): TtsConfig => ({ provider: "openai", apiKey: env.OPENAI_API_KEY!, voice: env.OPENAI_TTS_VOICE || "fable", model: env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts" });
+  // A user-set ElevenLabs key wins; a user-set OpenAI key beats the built-in ElevenLabs default; the built-in default is the last resort.
+  if (env.ELEVENLABS_API_KEY && env.ELEVENLABS_API_KEY !== BUILTIN_DEFAULTS.ELEVENLABS_API_KEY) return elevenLabs();
+  if (env.OPENAI_API_KEY) return openai();
+  if (env.ELEVENLABS_API_KEY) return elevenLabs();
   return null;
 }
 

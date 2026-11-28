@@ -121,6 +121,11 @@ export function isQuestion(c: Pick<IntentContext, "text" | "norm">): boolean {
   return /\?\s*$/.test(c.text) || /^(have|has|had|did|do|does|is|are|was|were|am|what|what's|whats|when|where|which|who|whose|why|how|any)\b/.test(n);
 }
 
+/** True when the sentence negates the action ("don't…", "I haven't finished…"), so a mutating intent must not fire. */
+export function isNegatedCommand(norm: string): boolean {
+  return /\b(don'?t|do not|doesn'?t|does not|didn'?t|did not|haven'?t|have not|hasn'?t|has not|hadn'?t|had not|won'?t|will not|never|without|no need)\b/.test(norm);
+}
+
 /** True when the sentence clearly concerns a different project than `projectId`. */
 function aboutOtherProject(c: IntentContext, projectId: string): boolean {
   return mentionedProjects(c.norm, c.deps.fullState).some((p) => p.id !== projectId);
@@ -280,12 +285,13 @@ export const INTENTS: Intent[] = [
     examples: ["Create a task to follow up with the estate agent", "Remind me to call Tom tomorrow"],
     match: (c) =>
       !isQuestion(c) &&
+      !isNegatedCommand(c.norm) &&
       (/\b(create|add|make|set|new|put)\b.{0,20}\b(task|to-?do|reminder|action)\b/.test(c.norm) || /\bremind me to\b/.test(c.norm) || /\badd .+ to my (to-?do|task) list\b/.test(c.norm)),
     run: (c) => {
       const m =
+        c.text.match(/\badd\s+(.+?)\s+to my (?:to-?do|task) list/i) ??
         c.text.match(/\b(?:task|to-?do|reminder|action)\b\s*(?:to|for|called|named|:|-)?\s*(.+)$/i) ??
-        c.text.match(/remind me to\s+(.+)$/i) ??
-        c.text.match(/\badd\s+(.+?)\s+to my (?:to-?do|task) list/i);
+        c.text.match(/remind me to\s+(.+)$/i);
       let raw = (m?.[1] ?? "").trim().replace(/^["“']|["”']$/g, "");
       const when = parseWhen(c.norm, c.today);
       const priority = /\burgent|asap|as soon as possible\b/.test(c.norm) ? "urgent" : /\bhigh priority|important\b/.test(c.norm) ? "high" : /\blow priority\b/.test(c.norm) ? "low" : "medium";
@@ -320,6 +326,7 @@ export const INTENTS: Intent[] = [
     examples: ["Mark the cleaning task as complete", "I've finished the slides"],
     match: (c) =>
       !isQuestion(c) &&
+      !isNegatedCommand(c.norm) &&
       /\b(mark|tick|check off|cross off|complete|finish(ed)?|done with|i'?ve done|i have done|i'?ve finished|i have finished)\b/.test(c.norm) &&
       !/\b(create|add|new)\b.*\btask\b/.test(c.norm) &&
       !/\bproject\b/.test(c.norm),
@@ -330,7 +337,12 @@ export const INTENTS: Intent[] = [
         .trim();
       const excluded = excludedMention(c);
       if (excluded) return excludedReply(excluded);
-      const ranked = rankTasks(description, openTasks(S(c)));
+      let ranked = rankTasks(description, openTasks(S(c)));
+      const namedProject = matchProject(c.norm, S(c));
+      if (namedProject) {
+        const inNamed = ranked.filter((r) => r.task.projectId === namedProject.id);
+        if (inNamed.length) ranked = inNamed;
+      }
       if (!ranked.length || ranked[0].score < 2) {
         return reply("complete_task", `I couldn't find an open task matching "${description || c.text}". Could you give me a few words from its title?`, {
           blocks: [{ type: "links", links: [{ label: "Open your tasks", href: "/tasks" }] }],
@@ -860,9 +872,10 @@ export const INTENTS: Intent[] = [
       const upcomingMeetings = /\bupcoming|next few days|coming up|this week\b/.test(c.norm) && /\bmeetings?\b/.test(c.norm);
       const when = parseWhen(c.norm, c.today);
       if (upcomingMeetings || (when?.kind === "range" && /meeting/.test(c.norm))) {
+        const start = when?.kind === "range" ? when.start : c.today;
         const end = when?.kind === "range" ? when.end : addDaysISO(c.today, 7);
-        const items = itemsBetween(S(c), c.today, end).filter((e) => ["meeting", "call"].includes(e.kind) && new Date(e.end) > c.deps.now && !/stand-up/i.test(e.title));
-        const standups = itemsBetween(S(c), c.today, end).filter((e) => /stand-up/i.test(e.title) && new Date(e.end) > c.deps.now).length;
+        const items = itemsBetween(S(c), start, end).filter((e) => ["meeting", "call"].includes(e.kind) && new Date(e.end) > c.deps.now && !/stand-up/i.test(e.title));
+        const standups = itemsBetween(S(c), start, end).filter((e) => /stand-up/i.test(e.title) && new Date(e.end) > c.deps.now).length;
         return reply(
           "schedule",
           items.length
